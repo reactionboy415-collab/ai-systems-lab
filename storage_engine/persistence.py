@@ -1,16 +1,18 @@
-import os, tempfile, sqlite3
+import os, json, sqlite3
 
-def atomic_save(path: str, data: str):
-    """Ensures atomic file updates via filesystem rename."""
-    dir_name = os.path.dirname(path)
-    with tempfile.NamedTemporaryFile('w', dir=dir_name, delete=False) as tf:
-        tf.write(data)
-        temp_name = tf.name
-    os.replace(temp_name, path)
+def atomic_json_write(path, data):
+    temp_file = f"{path}.tmp"
+    with open(temp_file, 'w') as f:
+        json.dump(data, f)
+    os.replace(temp_file, path)
 
-def optimize_db(conn: sqlite3.Connection):
-    """Applies WAL mode and tunes cache for performance."""
-    conn.execute("PRAGMA journal_mode=WAL;")
-    conn.execute("PRAGMA synchronous=NORMAL;")
-    conn.execute("PRAGMA cache_size=-64000;")  # 64MB LRU cache
-    conn.commit()
+def optimize_sqlite(db_conn):
+    db_conn.execute("PRAGMA journal_mode=WAL;")
+    db_conn.execute("PRAGMA synchronous=NORMAL;")
+    db_conn.execute("PRAGMA cache_size=-64000;")
+
+def evict_lru(cache, limit=100):
+    while len(cache) > limit:
+        cache.pop(next(iter(cache)))
+
+# Usage: atomic_json_write('conf.json', {'v': 1})
