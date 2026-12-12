@@ -1,17 +1,19 @@
-### Reliable Retry Strategy
+### Resilient Task Processing
+
+- **Idempotency**: Use unique keys to avoid duplicate work.
+- **Backoff**: Wait longer between retries: `base * 2^n`.
+- **Jitter**: Randomize delay to prevent thundering herds.
 
 ```python
-import random, time
+import random
 
-def process_task(task_id, attempt=0):
-    # Check idempotency key in distributed cache (e.g., Redis)
-    try:
-        if random.random() < 0.7: raise ConnectionError("Transient")
-        return f"Success: {task_id}"
-    except Exception as e:
-        if attempt > 4: raise e
-        # Jittered Backoff: (2^attempt) + random_offset
-        wait_time = (2 ** attempt) + random.random()
-        time.sleep(wait_time)
-        return process_task(task_id, attempt + 1)
+def get_sleep(attempt, cap=60):
+    # Full Jitter backoff strategy
+    wait = min(cap, 2 ** attempt)
+    return random.uniform(0, wait)
+
+def run_task(job):
+    # Atomic check-and-set for idempotency
+    if redis.set(job.id, "lock", nx=True, ex=3600):
+        return job.execute()
 ```
