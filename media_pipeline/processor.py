@@ -1,18 +1,15 @@
 import subprocess
 
-def process_stream(input_path: str, batch_size: int = 32):
-    """Runs FFmpeg with loudnorm filter and yields frame batches via stdout pipe."""
+def normalize_audio(input_path: str, output_path: str):
+    """Applies single-pass loudnorm filter via FFmpeg."""
     cmd = [
         "ffmpeg", "-i", input_path,
         "-af", "loudnorm=I=-16:TP=-1.5:LRA=11",
-        "-f", "image2pipe", "-vcodec", "rawvideo", "-pix_fmt", "rgb24", "-"
+        "-c:a", "pcm_s16le", output_path, "-y"
     ]
-    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, bufsize=10**8)
-    while True:
-        # Assume 1080p RGB24 frame size for batch calculation
-        batch = [proc.stdout.read(1920 * 1080 * 3) for _ in range(batch_size)]
-        frames = [f for f in batch if f]
-        if not frames:
-            break
-        yield frames
-    proc.terminate()
+    subprocess.run(cmd, check=True, capture_output=True)
+
+def batch_frames(frames: list, batch_size: int = 16):
+    """Yields frames in chunks for optimized GPU/CPU processing."""
+    for i in range(0, len(frames), batch_size):
+        yield frames[i : i + batch_size]
