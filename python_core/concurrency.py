@@ -1,20 +1,17 @@
-import asyncio, functools
+import asyncio
+from typing import AsyncGenerator, TypeVar, Callable
 
-def retry(n=3):
-    def decorator(f):
-        @functools.wraps(f)
-        async def wrapper(*a, **k):
-            for i in range(n):
-                try: return await f(*a, **k)
+T = TypeVar("T")
+limit = asyncio.Semaphore(5)
+
+async def stream_safe(items: list[T], task: Callable) -> AsyncGenerator[T, None]:
+    """Memory-efficient throttled generator with retry capability."""
+    for item in items:
+        async with limit:
+            for attempt in range(3):
+                try:
+                    yield await task(item)
+                    break
                 except Exception:
-                    if i == n - 1: raise
+                    if attempt == 2: raise
                     await asyncio.sleep(0.1)
-        return wrapper
-    return decorator
-
-async def bounded_stream(items, limit):
-    sem = asyncio.Semaphore(limit)
-    @retry(2)
-    async def task(x):
-        async with sem: return x * 2
-    for x in items: yield await task(x)
