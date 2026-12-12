@@ -1,0 +1,1 @@
+- `2026-12-12 21:05:21 IST` **[api_gateway]** — Logged architecture note on *FastAPI rate limiters, HMAC webhook validators, and JSON response wrappers*
