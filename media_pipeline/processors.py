@@ -1,15 +1,15 @@
 import subprocess
 
-def apply_loudnorm(input_path: str, output_path: str):
-    """Normalize audio using EBU R128 standard via FFmpeg."""
-    cmd = [
-        "ffmpeg", "-i", input_path,
-        "-af", "loudnorm=I=-16:TP=-1.5:LRA=11",
-        "-c:v", "copy", output_path, "-y"
-    ]
-    return subprocess.run(cmd, check=True)
-
-def get_frame_batches(frames: list, size: int = 10):
-    """Yield successive n-sized batches from a frame sequence."""
-    for i in range(0, len(frames), size):
-        yield frames[i : i + size]
+def process_audio_batch(input_paths, output_dir, target_db=-16.0):
+    """Applies loudnorm filter to a batch of files using FFmpeg subprocess."""
+    results = []
+    for path in input_paths:
+        cmd = [
+            "ffmpeg", "-y", "-i", path,
+            "-af", f"loudnorm=I={target_db}:TP=-1.5:LRA=11",
+            "-ar", "48000", f"{output_dir}/{path.split('/')[-1]}"
+        ]
+        # Execute subprocess with error handling for the batch
+        proc = subprocess.run(cmd, capture_output=True, check=True)
+        results.append(proc.returncode)
+    return results
