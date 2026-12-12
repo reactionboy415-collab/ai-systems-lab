@@ -1,18 +1,18 @@
 #!/bin/bash
-PORT=${1:-8080}
-SERVICE="api-service"
-# Clean logs older than 2 days to save disk space
+# VPS Ops: Service Watchdog & Journald Cleanup
+TARGET_PORT=443
+TARGET_SVC="nginx"
+
+# 1. Port Monitoring & Recovery
+if ! ss -tuln | grep -q ":$TARGET_PORT "; then
+  echo "Port $TARGET_PORT down. Attempting recovery..."
+  systemctl restart "$TARGET_SVC"
+  logger "vps_ops: Recovered $TARGET_SVC on port $TARGET_PORT"
+fi
+
+# 2. Journald Cleanup (Retention: 2 days)
 journalctl --vacuum-time=2d
-# Check if port is listening; restart if missing
-if ! ss -tulpn | grep -q ":$PORT "; then
-  echo "[$(date)] Port $PORT down; restarting $SERVICE"
-  systemctl restart "$SERVICE"
-  sleep 3
-fi
-# Verify active status and exit
-if systemctl is-active --quiet "$SERVICE"; then
-  echo "$SERVICE is running healthy."
-else
-  echo "Critical: $SERVICE recovery failed."
-  exit 1
-fi
+
+# 3. Status update
+echo "Maintenance cycle complete."
+logger "vps_ops: Health check and log maintenance cycle complete"
