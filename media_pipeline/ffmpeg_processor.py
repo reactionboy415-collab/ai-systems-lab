@@ -1,17 +1,18 @@
 import subprocess
 
-def process_stream(input_uri: str, output_uri: str, batch_size: int = 30):
-    """Runs FFmpeg subprocess with loudnorm and batch frame selection."""
-    command = [
-        "ffmpeg", "-i", input_uri,
-        "-af", "loudnorm=I=-16:TP=-1.5:LRA=11",
-        "-vf", f"select='not(mod(n,{batch_size}))'",
-        "-vsync", "vfr",
-        "-y", output_uri
+def process_batch(frames, input_sr=44100):
+    cmd = [
+        'ffmpeg', '-f', 'f32le', '-ar', str(input_sr), '-ac', '1', '-i', 'pipe:0',
+        '-af', 'loudnorm=I=-16:TP=-1.5:LRA=11', '-f', 'f32le', 'pipe:1'
     ]
-    try:
-        subprocess.run(command, check=True, capture_output=True)
-        return True
-    except subprocess.CalledProcessError as err:
-        print(f"Pipeline Error: {err.stderr.decode()}")
-        return False
+    process = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+    out, _ = process.communicate(input=frames)
+    return out
+
+def batch_frames(stream, batch_size=1024):
+    batch = b""
+    for frame in stream:
+        batch += frame
+        if len(batch) >= batch_size:
+            yield process_batch(batch)
+            batch = b""
