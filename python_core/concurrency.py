@@ -1,17 +1,18 @@
-import asyncio
-from typing import AsyncGenerator, Iterable, Any, Callable
+import asyncio, functools
 
-async def bounded_map(func: Callable, items: Iterable[Any], limit: int) -> AsyncGenerator[Any, None]:
-    """Executes async tasks concurrently with a strict memory and concurrency ceiling."""
+def retry(attempts=3):
+    def decorator(f):
+        @functools.wraps(f)
+        async def wrapper(*a, **k):
+            for i in range(attempts):
+                try: return await f(*a, **k)
+                except Exception: await asyncio.sleep(0.1)
+            return await f(*a, **k)
+        return wrapper
+    return decorator
+
+async def throttled_stream(items, limit, worker_fn):
     sem = asyncio.Semaphore(limit)
-
-    async def worker(item: Any) -> Any:
+    for item in items:
         async with sem:
-            return await func(item)
-
-    # Use a generator expression to ensure lazy task creation
-    tasks = (asyncio.create_task(worker(i)) for i in items)
-    for task in tasks:
-        yield await task
-
-# Usage: async for result in bounded_map(fetch_url, urls, limit=5): process(result)
+            yield await retry(2)(worker_fn)(item)
