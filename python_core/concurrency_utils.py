@@ -1,18 +1,19 @@
-import asyncio, functools
+import asyncio
+from functools import wraps
 
-def async_retry(count=3):
-    def decorator(func):
-        @functools.wraps(func)
+def retry_async(attempts=3):
+    def decorator(f):
+        @wraps(f)
         async def wrapper(*args, **kwargs):
-            for i in range(count):
-                try: return await func(*args, **kwargs)
-                except Exception as e:
-                    if i == count - 1: raise e
-                    await asyncio.sleep(0.1)
+            for i in range(attempts):
+                try: return await f(*args, **kwargs)
+                except Exception:
+                    if i == attempts - 1: raise
+                    await asyncio.sleep(0.1 * (2 ** i))
         return wrapper
     return decorator
 
-async def resource_guarded_gen(items, semaphore):
-    for item in items:
-        async with semaphore:
-            yield await asyncio.to_thread(lambda: item)
+async def safe_chunked_stream(sem: asyncio.Semaphore, items: list, size: int):
+    async with sem:
+        for i in range(0, len(items), size):
+            yield items[i : i + size]
