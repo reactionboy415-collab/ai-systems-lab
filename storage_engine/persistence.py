@@ -1,19 +1,18 @@
-import sqlite3, json, os
-from functools import lru_cache
+import json, sqlite3, fcntl
+from contextlib import contextmanager
 
-class Engine:
-    def __init__(self, db_path="data.db"):
-        self.db = sqlite3.connect(db_path, isolation_level=None)
-        self.db.execute("PRAGMA journal_mode=WAL;")
-        self.db.execute("PRAGMA synchronous=NORMAL;")
+class StorageProvider:
+    def __init__(self, db_path, limit=100):
+        self.db = sqlite3.connect(db_path)
+        self.db.executescript("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;")
+        self.cache, self.limit = {}, limit
 
-    @lru_cache(maxsize=128)
-    def get_config(self, key):
-        res = self.db.execute("SELECT val FROM cfg WHERE key=?", (key,)).fetchone()
-        return res[0] if res else None
-
-    def atomic_write(self, data, path="state.json"):
-        temp = f"{path}.tmp"
-        with open(temp, "w") as f:
-            json.dump(data, f)
-        os.replace(temp, path)
+    @contextmanager
+    def atomic_json(self, path):
+        with open(path, 'r+') as f:
+            fcntl.flock(f, fcntl.LOCK_EX)
+            try:
+                data = json.load(f); yield data
+                f.seek(0); f.truncate(); json.dump(data, f)
+                if len(self.cache) > self.limit: self.cache.clear()
+            finally: fcntl.flock(f, fcntl.LOCK_UN)
