@@ -1,18 +1,19 @@
-### Nginx HTTP/2 Security & Fail2ban Integration
+### Nginx H2 Hardening & Fail2Ban
 
 ```nginx
-# Secure TLS Headers and H2 Optimization
-add_header Strict-Transport-Security "max-age=63072000; includeSubDomains; preload";
-add_header Content-Security-Policy "default-src 'self'; frame-ancestors 'none';";
+# /etc/nginx/conf.d/security.conf
+add_header Strict-Transport-Security "max-age=63072000; includeSubDomains; preload" always;
+add_header X-Frame-Options DENY;
+add_header X-Content-Type-Options nosniff;
 ssl_protocols TLSv1.2 TLSv1.3;
-ssl_prefer_server_ciphers off;
-http2_max_concurrent_streams 128;
-```
+ssl_prefer_server_ciphers on;
 
-```ini
-# Fail2ban Filter: /etc/fail2ban/filter.d/nginx-hardened.conf
-[Definition]
-failregex = ^<HOST> -.*"(GET|POST|HEAD).*" (401|403|444)
-ignoreregex =
+# /etc/fail2ban/jail.local
+[nginx-http-auth]
+enabled = true
+filter = nginx-http-auth
+port = http,https
+logpath = /var/log/nginx/error.log
+maxretry = 3
+bantime = 1h
 ```
-Apply with `fail2ban-client reload`.
