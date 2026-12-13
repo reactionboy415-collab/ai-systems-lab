@@ -1,20 +1,19 @@
 import sqlite3, json, os
+from functools import lru_cache
 
-def configure_sqlite(db_path):
-    conn = sqlite3.connect(db_path)
-    conn.execute("PRAGMA journal_mode=WAL;")
-    conn.execute("PRAGMA synchronous=NORMAL;")
-    return conn
+class Engine:
+    def __init__(self, db_path="data.db"):
+        self.db = sqlite3.connect(db_path, isolation_level=None)
+        self.db.execute("PRAGMA journal_mode=WAL;")
+        self.db.execute("PRAGMA synchronous=NORMAL;")
 
-def atomic_json_save(path, data):
-    temp = f"{path}.tmp"
-    with open(temp, "w") as f:
-        json.dump(data, f)
-    os.replace(temp, path)
+    @lru_cache(maxsize=128)
+    def get_config(self, key):
+        res = self.db.execute("SELECT val FROM cfg WHERE key=?", (key,)).fetchone()
+        return res[0] if res else None
 
-def evict_lru(cache, max_size):
-    if len(cache) > max_size:
-        key = next(iter(cache))
-        del cache[key]
-
-# Usage: db = configure_sqlite('app.db'); atomic_json_save('meta.json', {})
+    def atomic_write(self, data, path="state.json"):
+        temp = f"{path}.tmp"
+        with open(temp, "w") as f:
+            json.dump(data, f)
+        os.replace(temp, path)
