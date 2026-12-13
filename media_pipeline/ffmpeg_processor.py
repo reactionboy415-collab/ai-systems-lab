@@ -1,18 +1,17 @@
 import subprocess
 
-def process_batch(frames, input_sr=44100):
+def stream_normalized_audio(input_file: str, chunk_size: int = 4096):
+    """Streams audio chunks processed via FFmpeg loudnorm filter."""
     cmd = [
-        'ffmpeg', '-f', 'f32le', '-ar', str(input_sr), '-ac', '1', '-i', 'pipe:0',
-        '-af', 'loudnorm=I=-16:TP=-1.5:LRA=11', '-f', 'f32le', 'pipe:1'
+        'ffmpeg', '-i', input_file,
+        '-af', 'loudnorm=I=-24:TP=-2:LRA=7',
+        '-f', 's16le', '-acodec', 'pcm_s16le', 'pipe:1'
     ]
-    process = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE)
-    out, _ = process.communicate(input=frames)
-    return out
-
-def batch_frames(stream, batch_size=1024):
-    batch = b""
-    for frame in stream:
-        batch += frame
-        if len(batch) >= batch_size:
-            yield process_batch(batch)
-            batch = b""
+    with subprocess.Popen(cmd, stdout=subprocess.PIPE) as proc:
+        while True:
+            batch = proc.stdout.read(chunk_size)
+            if not batch:
+                break
+            yield batch
+        if proc.wait() != 0:
+            raise RuntimeError("FFmpeg processing failed")
