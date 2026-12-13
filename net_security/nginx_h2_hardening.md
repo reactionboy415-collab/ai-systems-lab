@@ -1,19 +1,16 @@
-### Nginx H2 Hardening & Fail2Ban
-
+### Nginx Hardening & Fail2ban
 ```nginx
-# /etc/nginx/conf.d/security.conf
-add_header Strict-Transport-Security "max-age=63072000; includeSubDomains; preload" always;
-add_header X-Frame-Options DENY;
-add_header X-Content-Type-Options nosniff;
+http2 on;
 ssl_protocols TLSv1.2 TLSv1.3;
 ssl_prefer_server_ciphers on;
-
-# /etc/fail2ban/jail.local
-[nginx-http-auth]
-enabled = true
-filter = nginx-http-auth
-port = http,https
-logpath = /var/log/nginx/error.log
-maxretry = 3
-bantime = 1h
+add_header Strict-Transport-Security "max-age=63072000" always;
+add_header X-Frame-Options DENY;
+add_header X-Content-Type-Options nosniff;
+```
+```ini
+# /etc/fail2ban/filter.d/nginx-scan.conf
+[Definition]
+failregex = ^<HOST> -.*"(GET|POST).*" (444|403|400)
+ignoreregex = 
+# Blocks scanners triggering rapid 4xx errors
 ```
