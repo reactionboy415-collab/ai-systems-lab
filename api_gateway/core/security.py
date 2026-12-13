@@ -1,19 +1,16 @@
-import hmac, hashlib, time
+import hmac, hashlib
 from fastapi import Request, HTTPException
+from typing import Any
 
-async def validate_webhook(request: Request, secret: str):
-    sign = request.headers.get("X-Signature")
+def wrap_response(data: Any, status: int = 200) -> dict:
+    return {"status": "success", "code": status, "data": data}
+
+async def validate_hmac(request: Request, secret: str):
+    signature = request.headers.get("X-Gateway-Signature")
+    if not signature:
+        raise HTTPException(status_code=401, detail="Missing signature")
     body = await request.body()
-    mac = hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
-    if not hmac.compare_digest(mac, sign or ""):
-        raise HTTPException(401, "Invalid HMAC signature")
-
-def api_envelope(success: bool, data: dict, limit_remaining: int = 0):
-    return {
-        "success": success,
-        "payload": data,
-        "meta": {
-            "rate_limit_remaining": limit_remaining,
-            "timestamp": time.time()
-        }
-    }
+    expected = hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(expected, signature):
+        raise HTTPException(status_code=403, detail="Invalid signature")
+    return True
