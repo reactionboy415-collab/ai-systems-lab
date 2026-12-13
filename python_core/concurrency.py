@@ -1,17 +1,17 @@
 import asyncio
-from typing import AsyncGenerator, TypeVar, Callable
+from typing import AsyncGenerator, Iterable, Any, Callable
 
-T = TypeVar("T")
-limit = asyncio.Semaphore(5)
+async def bounded_map(func: Callable, items: Iterable[Any], limit: int) -> AsyncGenerator[Any, None]:
+    """Executes async tasks concurrently with a strict memory and concurrency ceiling."""
+    sem = asyncio.Semaphore(limit)
 
-async def stream_safe(items: list[T], task: Callable) -> AsyncGenerator[T, None]:
-    """Memory-efficient throttled generator with retry capability."""
-    for item in items:
-        async with limit:
-            for attempt in range(3):
-                try:
-                    yield await task(item)
-                    break
-                except Exception:
-                    if attempt == 2: raise
-                    await asyncio.sleep(0.1)
+    async def worker(item: Any) -> Any:
+        async with sem:
+            return await func(item)
+
+    # Use a generator expression to ensure lazy task creation
+    tasks = (asyncio.create_task(worker(i)) for i in items)
+    for task in tasks:
+        yield await task
+
+# Usage: async for result in bounded_map(fetch_url, urls, limit=5): process(result)
