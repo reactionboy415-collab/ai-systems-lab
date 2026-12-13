@@ -1,13 +1,15 @@
 import hmac, hashlib
-from fastapi import Request
-from typing import Any
+from fastapi import Request, HTTPException
+from fastapi.responses import JSONResponse
 
-def verify_signature(secret: str, signature: str, body: bytes) -> bool:
-    expected = hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
-    return hmac.compare_digest(expected, signature)
+def wrap_res(data: dict, code: int = 200):
+    return JSONResponse({"ok": code < 400, "data": data}, status_code=code)
 
-def json_envelope(data: Any = None, error: str = None) -> dict:
-    return {"status": "success" if not error else "error", "data": data, "error": error}
+async def verify_hmac(request: Request, secret: str):
+    body = await request.body()
+    mac = hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(mac, request.headers.get("X-Signature", "")):
+        raise HTTPException(401, "Invalid Signature")
 
-async def get_rate_limit_key(request: Request) -> str:
-    return f"rate_limit:{request.client.host}:{request.scope['path']}"
+def get_limit_key(request: Request) -> str:
+    return f"ratelimit:{request.client.host}:{request.url.path}"
