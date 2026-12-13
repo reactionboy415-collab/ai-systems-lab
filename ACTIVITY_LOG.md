@@ -4,3 +4,4 @@
 - `2026-12-13 00:10:01 IST` **[vps_ops]** — Logged architecture note on *Linux VPS systemd watchdog scripts, journald cleanup, and port monitoring*
 - `2026-12-13 00:58:59 IST` **[net_security]** — Logged architecture note on *Nginx HTTP/2 reverse proxy hardening, TLS headers, and fail2ban rules*
 - `2026-12-13 01:20:56 IST` **[media_pipeline]** — Logged architecture note on *FFmpeg subprocess wrappers, audio loudnorm filters, and frame batching*
+- `2026-12-14 00:10:01 IST` **[storage_engine]** — Logged architecture note on *Atomic flat-file JSON locking, SQLite WAL tuning, and cache eviction*
