@@ -1,18 +1,17 @@
 #!/bin/bash
-# VPS Ops: Service Watchdog & Journald Cleanup
-TARGET_PORT=443
-TARGET_SVC="nginx"
+# VPS Maintenance: Watchdog for port 8080 and log pruning
+PORT=8080
+RETENTION="2d"
+MAX_DISK="500M"
 
-# 1. Port Monitoring & Recovery
-if ! ss -tuln | grep -q ":$TARGET_PORT "; then
-  echo "Port $TARGET_PORT down. Attempting recovery..."
-  systemctl restart "$TARGET_SVC"
-  logger "vps_ops: Recovered $TARGET_SVC on port $TARGET_PORT"
+# 1. Port Monitoring: Verify service listener state
+if ! ss -Htlm "sport == :$PORT" | grep -q "LISTEN"; then
+    logger -t vps-ops "Port $PORT down. Triggering service restart."
+    systemctl restart app.service
 fi
 
-# 2. Journald Cleanup (Retention: 2 days)
-journalctl --vacuum-time=2d
+# 2. Journald Maintenance: Vacuum logs by time and volume
+journalctl --vacuum-time=$RETENTION
+journalctl --vacuum-size=$MAX_DISK
 
-# 3. Status update
-echo "Maintenance cycle complete."
-logger "vps_ops: Health check and log maintenance cycle complete"
+echo "[$(date)] VPS health check and cleanup completed."
