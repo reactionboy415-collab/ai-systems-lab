@@ -1,18 +1,19 @@
-import json, sqlite3, fcntl
-from contextlib import contextmanager
+import sqlite3, fcntl, json
 
-class StorageProvider:
-    def __init__(self, db_path, limit=100):
-        self.db = sqlite3.connect(db_path)
-        self.db.executescript("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;")
-        self.cache, self.limit = {}, limit
+def init_storage(db_path):
+    db = sqlite3.connect(db_path)
+    db.execute("PRAGMA journal_mode=WAL")
+    db.execute("PRAGMA synchronous=NORMAL")
+    return db
 
-    @contextmanager
-    def atomic_json(self, path):
-        with open(path, 'r+') as f:
-            fcntl.flock(f, fcntl.LOCK_EX)
-            try:
-                data = json.load(f); yield data
-                f.seek(0); f.truncate(); json.dump(data, f)
-                if len(self.cache) > self.limit: self.cache.clear()
-            finally: fcntl.flock(f, fcntl.LOCK_UN)
+def atomic_save(path, data):
+    with open(path, 'w') as f:
+        fcntl.flock(f, fcntl.LOCK_EX)
+        json.dump(data, f)
+        fcntl.flock(f, fcntl.LOCK_UN)
+
+class LocalCache(dict):
+    def put(self, key, val, limit=100):
+        if len(self) >= limit:
+            self.pop(next(iter(self)))
+        self[key] = val
