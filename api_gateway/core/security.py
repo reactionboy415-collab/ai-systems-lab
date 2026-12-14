@@ -1,18 +1,18 @@
-import hmac, hashlib, time
+import hmac, hashlib
 from fastapi import Request, HTTPException
 from fastapi.responses import JSONResponse
 
-def wrap_response(payload: dict, code: int = 200) -> JSONResponse:
-    return JSONResponse({"status": "ok", "at": time.time(), "data": payload}, status_code=code)
+def api_response(data: any, code: int = 200):
+    return JSONResponse({"status": "success", "data": data}, status_code=code)
 
-async def validate_webhook(request: Request, secret_key: str):
-    received_sig = request.headers.get("X-Hub-Signature-256")
-    payload = await request.body()
-    expected_sig = "sha256=" + hmac.new(secret_key.encode(), payload, hashlib.sha256).hexdigest()
-    if not received_sig or not hmac.compare_digest(received_sig, expected_sig):
-        raise HTTPException(status_code=403, detail="Invalid signature")
-    return True
+async def verify_webhook(request: Request, secret: str):
+    sig = request.headers.get("X-Signature", "")
+    body = await request.body()
+    mac = hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(mac, sig):
+        raise HTTPException(401, "Invalid integrity signature")
 
-class RateLimitSchema:
-    requests_per_window: int = 100
-    window_seconds: int = 60
+def check_rate_limit(key: str, registry: dict, limit: int = 100):
+    registry[key] = registry.get(key, 0) + 1
+    if registry[key] > limit:
+        raise HTTPException(429, "Request quota exceeded")
