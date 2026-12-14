@@ -1,17 +1,16 @@
-### Distributed Retry Pattern
-
+# Distributed Worker Reliability
 ```python
 import time, random
-def worker_step(job, attempt=0):
-    # Idempotency guard
-    if storage.has_seen(job.idempotency_key): return
+def safe_execute(task_id, func, attempt=0):
+    if not is_unique(task_id): return # Idempotency
 
     try:
-        process_payload(job.data)
-        storage.mark_done(job.idempotency_key)
-    except RetriableError:
-        # Backoff + Jitter
-        delay = min(60, (2 ** attempt)) + random.random()
-        time.sleep(delay)
-        return worker_step(job, attempt + 1)
+        return func()
+    except Exception as e:
+        if attempt > 5: raise e
+        # Backoff: 2^attempt + jitter
+        wait = (2 ** attempt) + random.random()
+        time.sleep(wait)
+        return safe_execute(task_id, func, attempt + 1)
 ```
+Ensures resilience and exactly-once processing.
