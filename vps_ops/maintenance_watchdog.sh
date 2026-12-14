@@ -1,16 +1,18 @@
 #!/bin/bash
-# Minimal watchdog for service health and disk hygiene
-CHECK_PORT=${1:-443}
-DISK_LIMIT="500M"
+# VPS maintenance: Journal cleanup and port watchdog
+set -euo pipefail
 
-# Port Monitoring
-if ! ss -tuln | grep -q ":$CHECK_PORT "; then
-  echo "ALERT: Port $CHECK_PORT unreachable" | systemd-cat -p err -t watchdog
-else
-  echo "Health: Port $CHECK_PORT active" | systemd-cat -p info -t watchdog
+PORT=8080
+SERVICE="webapp"
+
+echo "--- Maintenance log: $(date) ---"
+# Purge systemd journal logs older than 2 days
+journalctl --vacuum-time=2d
+
+# Check if service port is active; restart if missing
+if ! ss -tlnp | grep -q ":$PORT "; then
+  echo "Alert: Port $PORT unreachable. Restarting $SERVICE..."
+  systemctl restart "$SERVICE"
 fi
 
-# Journald Cleanup
-CUR_SIZE=$(journalctl --disk-usage | awk '{print $NF}')
-echo "Maintenance: Rotating logs (Current: $CUR_SIZE)"
-journalctl --vacuum-size=$DISK_LIMIT --quiet
+echo "Maintenance cycle finished."
