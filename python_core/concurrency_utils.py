@@ -1,17 +1,17 @@
 import asyncio
 from typing import AsyncIterable, Any
-
-async def memory_safe_retry_pool(items: list, limit: int = 3) -> AsyncIterable[Any]:
-    """Throttles execution with a semaphore and provides memory-safe chunking."""
+def retry_async(attempts: int = 3):
+    def decorator(func):
+        async def wrapper(*args, **kwargs):
+            for i in range(attempts):
+                try: return await func(*args, **kwargs)
+                except Exception as e:
+                    if i == attempts - 1: raise e
+        return wrapper
+    return decorator
+async def safe_batch_process(items: list, limit: int, task) -> AsyncIterable[Any]:
     sem = asyncio.Semaphore(limit)
-
-    async def _worker(item: Any):
-        async with sem:
-            for _ in range(3):  # Simple retry loop
-                try: return await asyncio.wait_for(asyncio.sleep(0.01, item), 1.0)
-                except Exception: continue
-            raise Exception(f"Task failed: {item}")
-
+    async def sem_task(item):
+        async with sem: return await retry_async()(task)(item)
     for i in range(0, len(items), limit):
-        batch = items[i:i + limit]
-        yield await asyncio.gather(*(_worker(x) for x in batch))
+        yield await asyncio.gather(*(sem_task(x) for x in items[i:i+limit]))
