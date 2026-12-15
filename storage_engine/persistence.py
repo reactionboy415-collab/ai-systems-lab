@@ -1,18 +1,18 @@
-import sqlite3, json, os, tempfile
-def optimize_persistence(db_path, json_path, data):
-    # Enable SQLite WAL and tuned cache eviction
+import sqlite3, json, os
+
+def configure_sqlite(db_path: str):
     with sqlite3.connect(db_path) as conn:
         conn.execute("PRAGMA journal_mode=WAL;")
         conn.execute("PRAGMA synchronous=NORMAL;")
-        conn.execute("PRAGMA cache_size=-64000;")
-    # Atomic JSON persistence using tempfile swap
-    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(json_path))
-    try:
-        with os.fdopen(fd, 'w') as f:
-            json.dump(data, f)
-            f.flush()
-            os.fsync(f.fileno())
-        os.replace(tmp, json_path)
-    except Exception:
-        if os.path.exists(tmp): os.remove(tmp)
-        raise
+
+def atomic_json_save(filename: str, payload: dict):
+    tmp = f"{filename}.{os.getpid()}.tmp"
+    with open(tmp, 'w') as f:
+        json.dump(payload, f)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp, filename)
+
+def prune_cache(cache: dict, capacity: int):
+    while len(cache) > capacity:
+        cache.pop(next(iter(cache)))
