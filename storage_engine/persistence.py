@@ -1,17 +1,19 @@
-import json, fcntl, sqlite3
+import sqlite3, json, os
 
-def init_engine(db_path, json_path):
-    # SQLite WAL tuning for high-concurrency throughput
-    db = sqlite3.connect(db_path)
-    db.execute("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;")
+def init_db(path=":memory:"):
+    db = sqlite3.connect(path)
+    db.execute("PRAGMA journal_mode=WAL;")
+    db.execute("PRAGMA synchronous=NORMAL;")
+    return db
 
-    def atomic_write(data):
-        with open(json_path, 'r+') as f:
-            fcntl.flock(f, fcntl.LOCK_EX)
-            f.seek(0); f.truncate()
-            json.dump(data, f)
-            f.flush(); fcntl.flock(f, fcntl.LOCK_UN)
+def atomic_write(path, data):
+    tmp = f"{path}.tmp"
+    with open(tmp, "w") as f:
+        json.dump(data, f)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp, path)
 
-    # Basic manual cache eviction logic (LRU style)
-    evict = lambda cache, limit: {k: cache[k] for k in list(cache)[-limit:]}
-    return db, atomic_write, evict
+def evict_cache(cache, limit=100):
+    while len(cache) > limit:
+        cache.pop(next(iter(cache)))
