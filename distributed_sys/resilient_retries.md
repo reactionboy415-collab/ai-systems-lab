@@ -1,19 +1,16 @@
-### Resilient Task Processing
-
-- **Idempotency**: Use unique keys to avoid duplicate work.
-- **Backoff**: Wait longer between retries: `base * 2^n`.
-- **Jitter**: Randomize delay to prevent thundering herds.
-
 ```python
-import random
-
-def get_sleep(attempt, cap=60):
-    # Full Jitter backoff strategy
-    wait = min(cap, 2 ** attempt)
-    return random.uniform(0, wait)
-
-def run_task(job):
-    # Atomic check-and-set for idempotency
-    if redis.set(job.id, "lock", nx=True, ex=3600):
-        return job.execute()
+import random, time, uuid
+def safe_exec(fn, key=None, i=0):
+    key = key or str(uuid.uuid4())
+    if cache.has(key): return # Idempotency check
+    try:
+        res = fn()
+        cache.set(key, 1) # Mark as processed
+        return res
+    except Exception:
+        if i > 4: raise
+        # Exponential backoff: 2^i + random jitter
+        delay = (2 ** i) + random.random()
+        time.sleep(delay)
+        return safe_exec(fn, key, i + 1)
 ```
