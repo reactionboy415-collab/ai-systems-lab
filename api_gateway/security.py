@@ -1,19 +1,19 @@
 import hmac, hashlib, time
-from fastapi import Request, HTTPException
-from fastapi.responses import JSONResponse
+from fastapi import Request, HTTPException, responses
 
-def verify_hmac(secret: str, signature: str, payload: bytes) -> bool:
-    mac = hmac.new(secret.encode(), payload, hashlib.sha256).hexdigest()
-    return hmac.compare_digest(f"sha256={mac}", signature)
+def wrap_json(data: dict, code: int = 200):
+    return responses.JSONResponse({"status": "ok", "data": data}, status_code=code)
 
-def api_json(data: any, code: int = 200) -> JSONResponse:
-    return JSONResponse(status_code=code, content={"ok": code < 400, "result": data})
+async def verify_hmac(req: Request, secret: str):
+    sig, body = req.headers.get("X-Signature", ""), await req.body()
+    mac = hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(sig, mac): raise HTTPException(403, "Invalid Signature")
 
-_limits = {}
-def check_rate(key: str, limit: int = 5):
-    now = time.time()
-    _limits[key] = [t for t in _limits.get(key, []) if t > now - 60]
-    if len(_limits[key]) >= limit: raise HTTPException(429, "Rate limit exceeded")
-    _limits[key].append(now)
-
-# Usage: verify_hmac(key, sig, body); check_rate(ip); return api_json(payload)
+class Limiter:
+    def __init__(self, limit: int, window: int):
+        self.limit, self.window, self.data = limit, window, {}
+    def allow(self, key: str) -> bool:
+        now = time.time()
+        self.data[key] = [t for t in self.data.get(key, []) if t > now - self.window]
+        if len(self.data[key]) >= self.limit: return False
+        self.data[key].append(now); return True
