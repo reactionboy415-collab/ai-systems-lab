@@ -1,17 +1,18 @@
 #!/bin/bash
-set -euo pipefail
+# VPS Health: Monitors port 8080 and cleans system logs
+PORT=8080
+SERVICE="backend-api"
 
-PORT=${1:-8080}
-SERVICE=${2:-nginx}
-
-# Maintain journal logs to prevent disk exhaustion
-journalctl --vacuum-size=100M --quiet
-
-# Port monitoring logic for automated service recovery
+# Check if service port is active; restart if missing
 if ! ss -tulpn | grep -q ":$PORT "; then
-  echo "[$(date +'%T')] Port $PORT unreachable; restarting $SERVICE"
+  echo "[$(date)] Port $PORT down. Restarting $SERVICE..."
   systemctl restart "$SERVICE"
 fi
 
-# Support systemd watchdog protocol if integrated
-[[ -n "${NOTIFY_SOCKET:-}" ]] && systemd-notify WATCHDOG=1
+# Maintain storage by vacuuming logs older than 3 days
+journalctl --vacuum-time=3d
+
+# Clear failed states to ensure clean systemd status
+systemctl reset-failed "$SERVICE"
+
+echo "[$(date)] Watchdog cycle complete."
