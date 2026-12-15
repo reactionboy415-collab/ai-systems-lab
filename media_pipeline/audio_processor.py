@@ -1,18 +1,17 @@
 import subprocess
-import logging
 
-def normalize_audio_batch(media_files: list[str], target_i: float = -16.0):
-    """Executes FFmpeg loudnorm filter across a batch of video files."""
-    for path in media_files:
+def process_media_batch(files: list[str], target_db: int = -16):
+    """Applies EBU R128 normalization to a batch of media assets via FFmpeg."""
+    filter_str = f"loudnorm=I={target_db}:TP=-1.5:LRA=11"
+    for entry in files:
+        args = [
+            "ffmpeg", "-y", "-i", entry, "-af", filter_str,
+            "-max_muxing_queue_size", "1024", "norm_" + entry
+        ]
         try:
-            cmd = [
-                "ffmpeg", "-y", "-i", path, "-af", 
-                f"loudnorm=I={target_i}:TP=-2.0:LRA=11",
-                "-c:v", "copy", f"out_{path}"
-            ]
-            subprocess.run(cmd, check=True, capture_output=True)
+            subprocess.run(args, check=True, capture_output=True)
         except subprocess.CalledProcessError as e:
-            logging.error(f"FFmpeg error on {path}: {e.stderr.decode()}")
+            print(f"Failed processing {entry}: {e.stderr.decode()}")
 
 if __name__ == "__main__":
-    normalize_audio_batch(["video1.mp4", "video2.mp4"])
+    process_media_batch(["input1.wav", "input2.mp4"])
