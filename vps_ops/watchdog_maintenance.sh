@@ -1,17 +1,16 @@
 #!/bin/bash
-# VPS Maintenance: Rotate journald logs and monitor critical ports
+# Port watchdog and journald cleanup script
+WATCH_PORT=8080
+TARGET_SERVICE="web-app"
+LOG_REDUCE_DAYS="7d"
 
-# 1. Vacuum journald logs older than 3 days to save disk space
-journalctl --vacuum-time=3d
+# Perform journald maintenance
+journalctl --vacuum-time=$LOG_REDUCE_DAYS
 
-# 2. Port Watchdog: Ensure service is listening on port 443
-PORT=443
-SERVICE_NAME="nginx"
-
-if ! ss -tulpn | grep -q ":$PORT "; then
-    echo "[$(date)] Port $PORT is down. Attempting to restart $SERVICE_NAME..."
-    systemctl restart "$SERVICE_NAME"
+# Check port availability and restart service if necessary
+if ! ss -tulpn | grep -q ":$WATCH_PORT "; then
+  echo "[$(date)] CRITICAL: Port $WATCH_PORT unreachable. Restarting $TARGET_SERVICE..."
+  systemctl restart "$TARGET_SERVICE"
+else
+  echo "[$(date)] OK: Health check successful for port $WATCH_PORT."
 fi
-
-# 3. Check for high memory usage (alert if > 90%)
-free | awk '/Mem/{if($3/$2 > 0.9) print "WARNING: High memory usage detected"}'
