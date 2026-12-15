@@ -1,17 +1,17 @@
-### Nginx & Fail2Ban Hardening
+### Nginx Hardening & Fail2ban Integration
+
 ```nginx
-# security.conf
-ssl_protocols TLSv1.2 TLSv1.3;
-add_header Strict-Transport-Security "max-age=63072000";
+# Reverse Proxy Hardening
+http2_max_concurrent_streams 128;
+add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+add_header X-Frame-Options DENY;
 add_header X-Content-Type-Options nosniff;
-http2_push_off;
+ssl_protocols TLSv1.2 TLSv1.3;
 ```
+
 ```ini
-# nginx-jail.conf
-[nginx-4xx]
-enabled = true
-port = http,https
-filter = nginx-botsearch
-logpath = /var/log/nginx/access.log
-maxretry = 5
+# Fail2ban rule: /etc/fail2ban/filter.d/nginx-h2-proxy.conf
+[Definition]
+failregex = ^<HOST> - .* "PRI \* HTTP/2\.0" 400
+ignoreregex =
 ```
