@@ -1,18 +1,19 @@
-import sqlite3, json, os
+import json, os, sqlite3, tempfile
 
-class StorageCore:
-    def __init__(self, db_path, limit=50):
-        self.cache, self.limit = {}, limit
-        self.db = sqlite3.connect(db_path, isolation_level=None)
-        self.db.execute("PRAGMA journal_mode=WAL;")
-        self.db.execute("PRAGMA synchronous=NORMAL;")
+def atomic_json_write(path, data):
+    tmp_dir = os.path.dirname(path)
+    with tempfile.NamedTemporaryFile('w', dir=tmp_dir, delete=False) as f:
+        json.dump(data, f)
+        f.flush(); os.fsync(f.fileno())
+        tmp_path = f.name
+    os.replace(tmp_path, path)
 
-    def evict_put(self, key, val):
-        if len(self.cache) >= self.limit:
-            self.cache.pop(next(iter(self.cache)))
-        self.cache[key] = val
+def setup_sqlite(db_path):
+    db = sqlite3.connect(db_path)
+    db.execute("PRAGMA journal_mode=WAL;")
+    db.execute("PRAGMA synchronous=NORMAL;")
+    return db
 
-    def atomic_write(self, path, data):
-        tmp = f"{path}.tmp"
-        with open(tmp, 'w') as f: json.dump(data, f)
-        os.replace(tmp, path)
+def apply_eviction(cache, limit):
+    while len(cache) > limit: 
+        cache.pop(next(iter(cache)))
