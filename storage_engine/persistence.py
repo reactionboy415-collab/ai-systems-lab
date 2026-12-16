@@ -1,18 +1,18 @@
-import sqlite3, json, os
+import sqlite3, os, json
+from collections import OrderedDict
 
-def configure_sqlite(db_path: str):
-    with sqlite3.connect(db_path) as conn:
-        conn.execute("PRAGMA journal_mode=WAL;")
-        conn.execute("PRAGMA synchronous=NORMAL;")
+class StorageCore:
+    def __init__(self, db_path, limit=100):
+        self.db = sqlite3.connect(db_path)
+        self.db.execute("PRAGMA journal_mode=WAL")
+        self.db.execute("PRAGMA synchronous=NORMAL")
+        self.cache, self.limit = OrderedDict(), limit
 
-def atomic_json_save(filename: str, payload: dict):
-    tmp = f"{filename}.{os.getpid()}.tmp"
-    with open(tmp, 'w') as f:
-        json.dump(payload, f)
-        f.flush()
-        os.fsync(f.fileno())
-    os.replace(tmp, filename)
+    def persist_atomic(self, path, data):
+        tmp = f"{path}.tmp"
+        with open(tmp, 'w') as f: json.dump(data, f)
+        os.replace(tmp, path)
 
-def prune_cache(cache: dict, capacity: int):
-    while len(cache) > capacity:
-        cache.pop(next(iter(cache)))
+    def cache_put(self, key, value):
+        if len(self.cache) >= self.limit: self.cache.popitem(last=False)
+        self.cache[key] = value
