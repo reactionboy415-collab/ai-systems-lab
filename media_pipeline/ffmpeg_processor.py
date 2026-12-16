@@ -1,16 +1,17 @@
 import subprocess
 
-def process_media(input_path, frames, target_lufs="-16"):
-    """Wraps FFmpeg for loudnorm audio and batched frame piping."""
-    cmd = [
-        "ffmpeg", "-y", "-f", "rawvideo", "-s", "1920x1080", "-pix_fmt", "rgb24",
-        "-i", "-", "-i", input_path, "-filter_complex", f"[1:a]loudnorm=I={target_lufs}[a]",
-        "-map", "0:v", "-map", "[a]", "-c:v", "libx264", "output.mp4"
-    ]
-    with subprocess.Popen(cmd, stdin=subprocess.PIPE) as proc:
-        # Process frames in chunks to optimize buffer throughput
-        for i in range(0, len(frames), 10):
-            batch = b"".join(frames[i:i+10])
-            proc.stdin.write(batch)
-        proc.stdin.close()
-        return proc.wait()
+def process_audio_batch(files, output_path, batch_size=5):
+    """Normalize audio frames in batches using EBU R128 loudnorm filter."""
+    for i in range(0, len(files), batch_size):
+        batch = files[i : i + batch_size]
+        for file_path in batch:
+            cmd = [
+                "ffmpeg", "-i", file_path, "-y",
+                "-af", "loudnorm=I=-16:TP=-1.5:LRA=11",
+                f"{output_path}/norm_{file_path}"
+            ]
+            subprocess.run(cmd, check=True, capture_output=True)
+
+if __name__ == "__main__":
+    frames = [f"frame_{i}.wav" for i in range(10)]
+    process_audio_batch(frames, "./processed")
