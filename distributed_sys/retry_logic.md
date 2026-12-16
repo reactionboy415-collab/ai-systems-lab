@@ -1,16 +1,18 @@
-# Distributed Worker Reliability
-```python
-import time, random
-def safe_execute(task_id, func, attempt=0):
-    if not is_unique(task_id): return # Idempotency
+### Distributed Resiliency
+```go
+func retryWithJitter(idKey string, task func() error) error {
+  for i := 0; i < 5; i++ {
+    if err := safeExec(idKey, task); err == nil { return nil }
+    // Backoff + Full Jitter
+    wait := time.Duration(math.Pow(2, float64(i))) * 100 * time.Millisecond
+    time.Sleep(time.Duration(rand.Int63n(int64(wait))))
+  }
+  return errors.New("limit reached")
+}
 
-    try:
-        return func()
-    except Exception as e:
-        if attempt > 5: raise e
-        # Backoff: 2^attempt + jitter
-        wait = (2 ** attempt) + random.random()
-        time.sleep(wait)
-        return safe_execute(task_id, func, attempt + 1)
+func safeExec(key string, task func() error) error {
+  if cache.Has(key) { return nil }
+  if err := task(); err != nil { return err }
+  return cache.Save(key)
+}
 ```
-Ensures resilience and exactly-once processing.
