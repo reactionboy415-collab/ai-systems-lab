@@ -1,24 +1,18 @@
-### Nginx Hardening & Fail2Ban
-
+# Nginx H2 & Fail2ban Hardening
+## TLS & Proxy Headers
 ```nginx
-# Security Headers & HTTP/2 Limits
-add_header Strict-Transport-Security "max-age=31536000" always;
-add_header X-Content-Type-Options nosniff;
-http2_max_concurrent_streams 128;
-http2_body_preread_size 64k;
-
-# Fail2Ban Filter: /etc/fail2ban/filter.d/nginx-scan.conf
-[Definition]
-failregex = ^<HOST>.*"(GET|POST|HEAD).*" (444|403|400)
+listen 443 ssl http2;
+add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+add_header X-Frame-Options DENY;
+ssl_protocols TLSv1.2 TLSv1.3;
+ssl_ciphers ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256;
 ```
-
-```bash
-# Jail Setup: /etc/fail2ban/jail.local
-[nginx-scan]
-enabled  = true
-port     = http,https
-filter   = nginx-scan
-logpath  = /var/log/nginx/access.log
+## Fail2ban Jail
+```ini
+[nginx-h2-flood]
+enabled = true
+filter = nginx-limit-req
+logpath = /var/log/nginx/error.log
 maxretry = 5
-findtime = 600
+bantime = 3600
 ```
