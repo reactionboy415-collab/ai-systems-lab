@@ -1,16 +1,21 @@
-### Hardened Nginx + Fail2ban Setup
-```nginx
-# /etc/nginx/conf.d/hardened.conf
-listen 443 ssl http2;
-ssl_protocols TLSv1.2 TLSv1.3;
-ssl_prefer_server_ciphers on;
-add_header Strict-Transport-Security "max-age=63072000; includeSubDomains; preload";
-add_header X-Content-Type-Options nosniff;
-add_header X-Frame-Options DENY;
-add_header Content-Security-Policy "default-src 'self';";
+### Nginx H2 & Fail2Ban Hardening
 
-# /etc/fail2ban/filter.d/nginx-dos.conf
+```nginx
+server {
+  listen 443 ssl;
+  http2 on;
+  ssl_protocols TLSv1.2 TLSv1.3;
+  add_header Strict-Transport-Security "max-age=63072000" always;
+  add_header X-Frame-Options DENY;
+  add_header Content-Security-Policy "frame-ancestors 'none';";
+
+  location / {
+    proxy_pass http://api_backend;
+    limit_req zone=flood burst=10 nodelay;
+  }
+}
+
+# Fail2Ban Filter (/etc/fail2ban/filter.d/nginx-retry.conf)
 [Definition]
-failregex = ^<HOST> -.*"(GET|POST|HEAD) .* HTTP/.*" (444|403|400)
-ignoreregex = 
+failregex = ^<HOST>.*"(GET|POST).*".*(403|444|400)
 ```
