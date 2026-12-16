@@ -1,18 +1,18 @@
-import sqlite3, os, json
-from collections import OrderedDict
+import sqlite3, json, os
 
 class StorageCore:
-    def __init__(self, db_path, limit=100):
-        self.db = sqlite3.connect(db_path)
-        self.db.execute("PRAGMA journal_mode=WAL")
-        self.db.execute("PRAGMA synchronous=NORMAL")
-        self.cache, self.limit = OrderedDict(), limit
+    def __init__(self, db_path, limit=50):
+        self.cache, self.limit = {}, limit
+        self.db = sqlite3.connect(db_path, isolation_level=None)
+        self.db.execute("PRAGMA journal_mode=WAL;")
+        self.db.execute("PRAGMA synchronous=NORMAL;")
 
-    def persist_atomic(self, path, data):
+    def evict_put(self, key, val):
+        if len(self.cache) >= self.limit:
+            self.cache.pop(next(iter(self.cache)))
+        self.cache[key] = val
+
+    def atomic_write(self, path, data):
         tmp = f"{path}.tmp"
         with open(tmp, 'w') as f: json.dump(data, f)
         os.replace(tmp, path)
-
-    def cache_put(self, key, value):
-        if len(self.cache) >= self.limit: self.cache.popitem(last=False)
-        self.cache[key] = value
