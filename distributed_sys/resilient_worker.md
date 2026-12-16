@@ -1,18 +1,17 @@
-```go
-func processTask(idKey string, retry int) error {
-    if isProcessed(idKey) { return nil }
-    // Backoff: 2^retry + jitter
-    delay := time.Duration(1<<retry)*time.Second +
-             time.Duration(rand.Intn(1000))*time.Millisecond
-    time.Sleep(delay)
+import time, random
 
-    if err := execute(); err != nil {
-        if retry < 3 {
-            return processTask(idKey, retry + 1)
-        }
-        return err
-    }
-    markProcessed(idKey)
-    return nil
-}
-```
+def safe_worker_execute(job_fn, job_id, idempotency_key):
+    # Prevent duplicate execution via atomic lock
+    if not cache.set(f"idempotency:{idempotency_key}", "locked", nx=True, ex=300):
+        return "Job already in progress or completed"
+    
+    for attempt in range(MAX_RETRIES):
+        try:
+            return job_fn(job_id)
+        except TransientFailure:
+            # Exponential backoff with decorrelated jitter
+            backoff = min(MAX_WAIT, (BASE_DELAY * 2 ** attempt))
+            sleep_time = random.uniform(0, backoff)
+            time.sleep(sleep_time)
+    
+    raise MaxRetriesExceeded(f"Job {job_id} failed after {MAX_RETRIES} attempts")
