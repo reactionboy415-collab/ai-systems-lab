@@ -1,17 +1,16 @@
-### Reliable Task Processing
-```javascript
-async function executeTask(task, attempt = 0) {
-  const { idempotencyKey, payload } = task;
-  if (await cache.get(idempotencyKey)) return; 
-  try {
-    await db.save(payload);
-    await cache.set(idempotencyKey, 'DONE', 'EX', 86400);
-  } catch (err) {
-    if (attempt >= 5) throw new Error('Max retries');
-    const backoff = Math.pow(2, attempt) * 100;
-    const jitter = Math.random() * 50;
-    await new Promise(r => setTimeout(r, backoff + jitter));
-    return executeTask(task, attempt + 1);
-  }
-}
+# Resilient Worker Pattern
+Implement retries with **exponential backoff and jitter** to prevent service saturation.
+
+```python
+import time, random
+def execute_task(task_id, idempotency_key, attempt=0):
+    if is_duplicate(idempotency_key): return
+    try:
+        result = process(task_id)
+        commit_idempotency(idempotency_key, result)
+    except TransientError:
+        # (2^attempt) + random_jitter
+        delay = min(60, (2 ** attempt) + random.random())
+        queue.push(task_id, delay=delay, attempt=attempt + 1)
 ```
+Store `idempotency_key` in a TTL-enabled store like Redis to ensure atomic, exactly-once processing.
