@@ -1,19 +1,18 @@
-### Reliable Worker Execution Pattern
-
+### Reliable Worker Pattern
 ```go
-func SafeExecute(id string, fn func() error) error {
-    base, limit, attempt := 500*time.Millisecond, 30*time.Second, 0
-    for {
-        if seen, _ := cache.Exists(id); seen { return nil }
-        if err := fn(); err == nil {
-            return cache.Set(id, "completed", 24*time.Hour)
+func processJob(job Job) error {
+    if !idempotencyStore.Claim(job.ID) { return nil }
+    for i := 0; i < maxRetries; i++ {
+        err := execute(job)
+        if err == nil {
+            idempotencyStore.SetSuccess(job.ID)
+            return nil
         }
-        if attempt >= 5 { return fmt.Errorf("max retries reached") }
-        
-        backoff := math.Min(float64(limit), float64(base)*(1<<attempt))
-        jitter := time.Duration(rand.Float64() * backoff)
-        time.Sleep(jitter)
-        attempt++
+        // Exponential Backoff with Jitter: (2^i + rand)
+        delay := time.Duration(math.Pow(2, float64(i))) * time.Second
+        jitter := time.Duration(rand.Intn(1000)) * time.Millisecond
+        time.Sleep(delay + jitter)
     }
+    return fmt.Errorf("job %s failed after retries", job.ID)
 }
 ```
