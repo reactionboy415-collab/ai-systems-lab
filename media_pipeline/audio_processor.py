@@ -1,16 +1,17 @@
 import subprocess
 
-def stream_normalized_audio(src: str, target_db: float = -16.0):
-    """Applies loudnorm filter via subprocess with buffered frame batching."""
-    args = [
-        "ffmpeg", "-i", src, "-af", f"loudnorm=I={target_db}:TP=-1.5",
-        "-f", "f32le", "-acodec", "pcm_f32le", "pipe:1"
+def normalize_audio_stream(input_file: str, output_file: str):
+    """Applies loudnorm filter (I=-16, TP=-1.5) via FFmpeg subprocess."""
+    command = [
+        "ffmpeg", "-y", "-hide_banner", "-i", input_file,
+        "-af", "loudnorm=I=-16:TP=-1.5:LRA=11",
+        "-c:a", "pcm_s16le", "-f", "wav", output_file
     ]
-    process = subprocess.Popen(args, stdout=subprocess.PIPE, bufsize=65536)
     try:
-        while chunk := process.stdout.read(16384):  # 16KB frame batches
-            yield chunk
-    finally:
-        process.terminate()
-        if process.wait() != 0:
-            raise RuntimeError("FFmpeg normalization failed")
+        process = subprocess.run(command, check=True, capture_output=True, text=True)
+        return process.returncode == 0
+    except subprocess.CalledProcessError as e:
+        print(f"FFmpeg normalization failed: {e.stderr}")
+        return False
+
+# Batching logic should iterate over input lists using this primitive.
