@@ -1,18 +1,18 @@
 import asyncio
-from typing import AsyncGenerator, Any, Callable
+from typing import AsyncGenerator, Callable
 
-async def throttled_generator(items: list, func: Callable, limit: int = 5) -> AsyncGenerator[Any, None]:
-    sem = asyncio.Semaphore(limit)
-
-    async def _execute(item: Any) -> Any:
-        async with sem:
-            for i in range(3):
-                try:
-                    return await func(item)
+def async_retry(retries: int = 3):
+    def decorator(f: Callable):
+        async def wrapper(*args, **kwargs):
+            for i in range(retries):
+                try: return await f(*args, **kwargs)
                 except Exception:
-                    if i == 2: raise
-                    await asyncio.sleep(0.1 * (i + 1))
+                    if i == retries - 1: raise
+        return wrapper
+    return decorator
 
-    tasks = [_execute(i) for i in items]
-    for future in asyncio.as_completed(tasks):
-        yield await future
+async def bounded_stream(items: list, limit: int) -> AsyncGenerator:
+    sem = asyncio.Semaphore(limit)
+    for item in items:
+        async with sem:
+            yield await asyncio.sleep(0, result=item)
