@@ -1,17 +1,16 @@
 #!/bin/bash
-TARGET_PORT=8080
-SERVICE_NAME="myapp"
+set -euo pipefail
 
-if ! ss -tuln | grep -q ":$TARGET_PORT "; then
-  echo "[$(date)] Port $TARGET_PORT down. Cleaning logs and restarting..."
-  # Maintain storage by limiting journal size before restart
-  journalctl --vacuum-size=100M
-  systemctl restart "$SERVICE_NAME"
-  
-  if [ $? -eq 0 ]; then
-    echo "Successfully restored $SERVICE_NAME"
-  else
-    echo "Critical: Failed to restart $SERVICE_NAME" >&2
-    exit 1
-  fi
+# Cleanup journald logs to 100M
+journalctl --vacuum-size=100M
+
+# Monitor port 80 and restart service if missing
+CHECK_PORT=80
+if ss -tuln | grep -q ":$CHECK_PORT "; then
+    echo "Port $CHECK_PORT status: OK"
+else
+    echo "Port $CHECK_PORT status: DOWN. Triggering restart..."
+    systemctl restart nginx || echo "Failed to restart nginx"
 fi
+
+echo "VPS maintenance tasks completed at $(date)"
