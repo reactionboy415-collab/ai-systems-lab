@@ -1,17 +1,17 @@
 import subprocess
 
-def process_audio_batch(segments, target_db=-16.0):
-    """Applies loudnorm normalization to a batch of audio files via FFmpeg."""
-    for segment in segments:
-        output_file = f"normalized_{segment}"
+def process_audio_batch(io_pairs: list[tuple[str, str]]):
+    """Wraps FFmpeg to apply EBU R128 normalization across file batches."""
+    for i, (input_path, output_path) in enumerate(io_pairs):
         cmd = [
-            "ffmpeg", "-y", "-i", segment,
-            "-af", f"loudnorm=I={target_db}:TP=-1.5:LRA=11",
-            "-c:a", "pcm_s16le", output_file
+            "ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
+            "-i", input_path,
+            "-af", "loudnorm=I=-16:TP=-1.5:LRA=11",
+            "-f", "wav", output_path
         ]
-        result = subprocess.run(cmd, capture_output=True, text=True, check=True)
-        print(f"Success: {segment} normalized to {output_file}")
+        print(f"Processing frame-aligned batch segment: {i}")
+        subprocess.run(cmd, check=True)
 
 if __name__ == "__main__":
-    # Example: Batching local segment files for volume correction
-    process_audio_batch(["chunk_001.wav", "chunk_002.wav"])
+    # Example usage for a frame/audio segment batch workflow
+    process_audio_batch([("chunk_01.wav", "norm_01.wav")])
