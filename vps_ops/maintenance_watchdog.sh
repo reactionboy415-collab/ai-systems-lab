@@ -1,18 +1,18 @@
 #!/bin/bash
-# VPS maintenance: Journal cleanup and port watchdog
+# VPS Watchdog: Monitoring Port 8080 & Log Rotation
 set -euo pipefail
 
-PORT=8080
-SERVICE="webapp"
+TARGET_PORT=8080
+RETENTION="3d"
 
-echo "--- Maintenance log: $(date) ---"
-# Purge systemd journal logs older than 2 days
-journalctl --vacuum-time=2d
-
-# Check if service port is active; restart if missing
-if ! ss -tlnp | grep -q ":$PORT "; then
-  echo "Alert: Port $PORT unreachable. Restarting $SERVICE..."
-  systemctl restart "$SERVICE"
+# Check if port is listening, restart service if missing
+if ! ss -tln | grep -q ":$TARGET_PORT "; then
+  echo "Port $TARGET_PORT is down. Restarting app..."
+  systemctl restart web-app.service
 fi
 
-echo "Maintenance cycle finished."
+# Maintain journald storage size and age
+journalctl --vacuum-time="$RETENTION"
+journalctl --vacuum-size=500M
+
+echo "Maintenance complete: $(date)"
