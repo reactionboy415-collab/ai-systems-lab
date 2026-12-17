@@ -1,17 +1,16 @@
-### Nginx Security Headers
+### Nginx Hardening & Fail2ban
+
 ```nginx
-server {
-    listen 443 ssl http2;
-    ssl_protocols TLSv1.2 TLSv1.3;
-    ssl_prefer_server_ciphers on;
-    add_header Strict-Transport-Security "max-age=63072000" always;
-    add_header X-Frame-Options SAMEORIGIN;
-    add_header X-Content-Type-Options nosniff;
-    add_header Referrer-Policy strict-origin-when-cross-origin;
-}
-```
-### Fail2Ban Filter
-```ini
+# Security Headers & H2 Tuning
+http2_max_concurrent_streams 128;
+ssl_protocols TLSv1.2 TLSv1.3;
+add_header Strict-Transport-Security "max-age=63072000" always;
+add_header Content-Security-Policy "default-src 'self';" always;
+add_header X-Content-Type-Options nosniff;
+
+# Fail2ban Filter: /etc/fail2ban/filter.d/nginx-proxy.conf
 [Definition]
-failregex = ^<HOST> -.*"(GET|POST).*(?:etc/passwd|wp-admin|config\.php).*$
+failregex = ^<HOST> -.*"(GET|POST).*" (401|403|444)
+            ^<HOST> -.*"(GET|POST).*" 404
+ignoreregex = \\.(jpg|jpeg|png|gif|css|js)$
 ```
