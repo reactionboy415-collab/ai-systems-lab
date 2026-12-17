@@ -1,19 +1,19 @@
-import json, os, sqlite3
-from tempfile import NamedTemporaryFile
+import os, json, fcntl, sqlite3
 
-def init_storage(db_path, cache_path, cache_map):
-    # SQLite WAL tuning for high concurrency
-    con = sqlite3.connect(db_path)
-    con.execute("PRAGMA journal_mode=WAL;")
-    con.execute("PRAGMA synchronous=NORMAL;")
+def optimize_db(path):
+    conn = sqlite3.connect(path)
+    conn.execute("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;")
+    return conn
 
-    # Atomic JSON swap to prevent partial writes
-    tmp_dir = os.path.dirname(cache_path)
-    with NamedTemporaryFile('w', dir=tmp_dir, delete=False) as f:
-        json.dump(cache_map, f)
-        temp_name = f.name
-    os.replace(temp_name, cache_path)
+def atomic_save(path, data):
+    tmp = f"{path}.tmp"
+    with open(tmp, 'w') as f:
+        fcntl.flock(f, fcntl.LOCK_EX)
+        json.dump(data, f)
+        f.flush()
+        os.fsync(f.fileno())
+    os.rename(tmp, path)
 
-    # Simple LRU-style eviction: prune oldest key if over limit
-    if len(cache_map) > 500: 
-        cache_map.pop(next(iter(cache_map)))
+def lru_evict(cache, limit):
+    while len(cache) > limit:
+        cache.pop(next(iter(cache)))
