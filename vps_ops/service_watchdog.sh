@@ -1,18 +1,17 @@
 #!/bin/bash
-# VPS Health: Monitors port 8080 and cleans system logs
-PORT=8080
-SERVICE="backend-api"
+# VPS Health Utility: Port monitor and journald maintenance
+CHECK_PORT=443
+MAX_LOG_SIZE="500M"
 
-# Check if service port is active; restart if missing
-if ! ss -tulpn | grep -q ":$PORT "; then
-  echo "[$(date)] Port $PORT down. Restarting $SERVICE..."
-  systemctl restart "$SERVICE"
+# Check if the target port is actively listening
+if ! ss -tulpn | grep -q ":$CHECK_PORT "; then
+  echo "ERROR: Port $CHECK_PORT is down." >&2
+  exit 1
 fi
 
-# Maintain storage by vacuuming logs older than 3 days
-journalctl --vacuum-time=3d
+# Maintain system disk health by pruning journal logs
+journalctl --vacuum-size="$MAX_LOG_SIZE" --quiet
 
-# Clear failed states to ensure clean systemd status
-systemctl reset-failed "$SERVICE"
-
-echo "[$(date)] Watchdog cycle complete."
+# Output status for systemd log visibility
+echo "Health check passed: Port $CHECK_PORT active; logs vacuumed."
+exit 0
