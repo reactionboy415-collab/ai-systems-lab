@@ -1,17 +1,18 @@
 #!/bin/bash
-# VPS Maintenance: Watchdog for port 8080 and log pruning
-PORT=8080
-RETENTION="2d"
-MAX_DISK="500M"
+# Lightweight VPS health and maintenance script
+CHECK_PORT=${1:-80}
+MAX_LOG_SIZE="500M"
 
-# 1. Port Monitoring: Verify service listener state
-if ! ss -Htlm "sport == :$PORT" | grep -q "LISTEN"; then
-    logger -t vps-ops "Port $PORT down. Triggering service restart."
-    systemctl restart app.service
+echo "[$(date)] Starting health check on port $CHECK_PORT..."
+if ! ss -lnt | grep -q ":$CHECK_PORT "; then
+  echo "Service on $CHECK_PORT is down. Attempting restart..."
+  systemctl restart nginx || echo "Restart failed."
 fi
 
-# 2. Journald Maintenance: Vacuum logs by time and volume
-journalctl --vacuum-time=$RETENTION
-journalctl --vacuum-size=$MAX_DISK
+echo "Vacuuming journald logs to $MAX_LOG_SIZE..."
+journalctl --vacuum-size=$MAX_LOG_SIZE
 
-echo "[$(date)] VPS health check and cleanup completed."
+echo "--- System Status ---"
+uptime -p
+df -h / | awk 'NR==2 {print "Disk Usage: " $5}'
+free -h | awk '/^Mem:/ {print "Memory: " $3 "/" $2}'
