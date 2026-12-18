@@ -1,21 +1,19 @@
 import sqlite3, json, os
-from collections import OrderedDict
 
-class StorageProvider:
-    def __init__(self, db_path="app.db", cache_limit=128):
-        self.conn = sqlite3.connect(db_path, isolation_level=None)
-        self.conn.execute("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;")
-        self.cache = OrderedDict()
-        self.limit = cache_limit
+def setup_engine(db_path, cache_path):
+    # SQLite WAL tuning for high-concurrency environments
+    conn = sqlite3.connect(db_path)
+    conn.execute("PRAGMA journal_mode=WAL;")
+    conn.execute("PRAGMA synchronous=NORMAL;")
 
-    def persist_json_atomic(self, path, data):
-        tmp = f"{path}.tmp"
-        with open(tmp, 'w') as f:
-            json.dump(data, f)
-            f.flush(); os.fsync(f.fileno())
-        os.replace(tmp, path)
+    # Atomic write pattern with basic cache eviction
+    def persist_cache(cache, max_size=100):
+        if len(cache) > max_size:
+            cache.pop(next(iter(cache)))  # Basic FIFO eviction
+        
+        temp_file = f"{cache_path}.tmp"
+        with open(temp_file, 'w') as f:
+            json.dump(cache, f)
+        os.replace(temp_file, cache_path)  # Atomic rename swap
 
-    def cache_put(self, key, val):
-        if key not in self.cache and len(self.cache) >= self.limit:
-            self.cache.popitem(last=False)
-        self.cache[key] = val
+    return conn, persist_cache
