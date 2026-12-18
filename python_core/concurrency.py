@@ -1,19 +1,17 @@
-import asyncio, functools
-from typing import AsyncGenerator, Any
+import asyncio
+from typing import AsyncGenerator, Iterable, Callable
 
-def throttled_retry(limit: int):
+async def bounded_retry_gen(items: Iterable, task: Callable, limit: int = 5) -> AsyncGenerator:
     sem = asyncio.Semaphore(limit)
-    def decorator(func):
-        @functools.wraps(func)
-        async def wrapper(*args, **kwargs):
-            async with sem:
-                for i in range(3):
-                    try: return await func(*args, **kwargs)
-                    except Exception:
-                        if i == 2: raise
-                        await asyncio.sleep(0.1)
-        return wrapper
-    return decorator
+    async def worker(item):
+        async with sem:
+            for attempt in range(3):
+                try:
+                    return await task(item)
+                except Exception:
+                    if attempt == 2: raise
+                    await asyncio.sleep(0.1)
 
-async def lazy_stream(items: list) -> AsyncGenerator[Any, None]:
-    for item in items: yield item
+    tasks = [asyncio.create_task(worker(i)) for i in items]
+    for fut in asyncio.as_completed(tasks):
+        yield await fut
