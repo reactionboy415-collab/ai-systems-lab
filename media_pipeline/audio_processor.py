@@ -1,17 +1,19 @@
 import subprocess
 
-def normalize_audio_stream(input_file: str, output_file: str):
-    """Applies loudnorm filter (I=-16, TP=-1.5) via FFmpeg subprocess."""
-    command = [
-        "ffmpeg", "-y", "-hide_banner", "-i", input_file,
-        "-af", "loudnorm=I=-16:TP=-1.5:LRA=11",
-        "-c:a", "pcm_s16le", "-f", "wav", output_file
-    ]
-    try:
-        process = subprocess.run(command, check=True, capture_output=True, text=True)
-        return process.returncode == 0
-    except subprocess.CalledProcessError as e:
-        print(f"FFmpeg normalization failed: {e.stderr}")
-        return False
+def batch_normalize_audio(file_paths: list[str], target_loudness: float = -16.0):
+    """Applies the EBU R128 loudnorm filter to a batch of files via FFmpeg."""
+    processed_buffers = []
+    filter_cfg = f"loudnorm=I={target_loudness}:LRA=11:TP=-1.5"
 
-# Batching logic should iterate over input lists using this primitive.
+    for path in file_paths:
+        cmd = [
+            "ffmpeg", "-y", "-i", path,
+            "-af", filter_cfg,
+            "-ar", "48000", "-f", "wav", "-"
+        ]
+        # Execute subprocess and capture the normalized PCM stream
+        with subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) as proc:
+            audio_data = proc.stdout.read()
+            processed_buffers.append(audio_data)
+
+    return processed_buffers
