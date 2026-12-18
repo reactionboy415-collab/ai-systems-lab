@@ -1,17 +1,17 @@
-### Nginx Proxy Hardening
+### Nginx Security Baseline
+
 ```nginx
-server {
-  listen 443 ssl http2;
-  ssl_protocols TLSv1.3;
-  add_header Strict-Transport-Security "max-age=31536000" always;
-  add_header X-Frame-Options DENY;
-  add_header X-Content-Type-Options nosniff;
-}
-```
-```ini
-[nginx-retry]
-enabled = true
-filter = nginx-4xx
-logpath = /var/log/nginx/access.log
-maxretry = 5
+# Proxy Hardening
+listen 443 ssl http2;
+ssl_protocols TLSv1.2 TLSv1.3;
+ssl_ciphers ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256;
+add_header Strict-Transport-Security "max-age=63072000" always;
+add_header X-Frame-Options DENY;
+add_header X-Content-Type-Options nosniff;
+
+# Fail2Ban Filter Configuration
+# Location: /etc/fail2ban/filter.d/nginx-auth.conf
+[Definition]
+failregex = ^<HOST> -.*"(GET|POST).*" (401|403|444) .*
+ignoreregex = 
 ```
