@@ -1,18 +1,17 @@
 import hmac, hashlib
-from fastapi import HTTPException, status
-from fastapi.responses import JSONResponse
+from fastapi import HTTPException
 
-def verify_hmac(payload: bytes, signature: str, secret: str):
-    mac = hmac.new(secret.encode(), payload, hashlib.sha256).hexdigest()
-    if not hmac.compare_digest(mac, signature):
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED)
+def verify_hmac_signature(payload: bytes, signature: str, secret: str):
+    expected = hmac.new(secret.encode(), payload, hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(expected, signature):
+        raise HTTPException(status_code=401, detail="Invalid signature")
 
-def wrap_response(data: dict, metadata: dict = None) -> JSONResponse:
-    return JSONResponse(
-        status_code=200,
-        content={
-            "status": "success",
-            "data": data,
-            "meta": metadata or {}
-        }
-    )
+def api_response(data: dict = None, message: str = "success", code: int = 200):
+    return {"status": "ok" if code < 400 else "error", "message": message, "data": data}
+
+async def check_rate_limit(identifier: str, redis_client):
+    pipe = redis_client.pipeline()
+    pipe.incr(f"ratelimit:{identifier}").expire(f"ratelimit:{identifier}", 60)
+    results = await pipe.execute()
+    if results[0] > 100:
+        raise HTTPException(status_code=429, detail="Rate limit exceeded")
