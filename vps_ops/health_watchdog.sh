@@ -1,18 +1,17 @@
 #!/bin/bash
-# Lightweight VPS health and maintenance script
-CHECK_PORT=${1:-80}
-MAX_LOG_SIZE="500M"
+PORT=${1:-8080}
+MAX_JOURNAL_AGE="3d"
 
-echo "[$(date)] Starting health check on port $CHECK_PORT..."
-if ! ss -lnt | grep -q ":$CHECK_PORT "; then
-  echo "Service on $CHECK_PORT is down. Attempting restart..."
-  systemctl restart nginx || echo "Restart failed."
+# 1. Port Monitoring
+if ! ss -tuln | grep -q ":$PORT "; then
+    echo "Error: Port $PORT unreachable" >&2
+    exit 1
 fi
 
-echo "Vacuuming journald logs to $MAX_LOG_SIZE..."
-journalctl --vacuum-size=$MAX_LOG_SIZE
+# 2. Journald Maintenance
+journalctl --vacuum-time=$MAX_JOURNAL_AGE --quiet
 
-echo "--- System Status ---"
-uptime -p
-df -h / | awk 'NR==2 {print "Disk Usage: " $5}'
-free -h | awk '/^Mem:/ {print "Memory: " $3 "/" $2}'
+# 3. Systemd Watchdog Signal
+if [[ -n "$NOTIFY_SOCKET" ]]; then
+    systemd-notify --ready --status="Port $PORT OK | Journal cleaned" WATCHDOG=1
+fi
