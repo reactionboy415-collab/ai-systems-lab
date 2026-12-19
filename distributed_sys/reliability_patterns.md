@@ -1,18 +1,15 @@
-# Resilient Task Processing
-To ensure reliability, worker queues should implement these core patterns:
-- **Idempotency**: Use a `unique_id` to prevent duplicate side effects.
-- **Backoff**: Exponentially increase delay: $2^{attempt} \times base$.
-- **Jitter**: Randomize wait times to avoid synchronized retry spikes.
-
+### Distributed Reliability Patterns
+1. **Exponential Backoff with Jitter**:
 ```python
 import random, time
-
-def safe_execute(task_id, attempt=1):
-    try:
-        worker.process(idempotency_key=task_id)
-    except RetryableError:
-        # Full Jitter: random uniform between 0 and max backoff
-        backoff = min(60, (2 ** attempt))
-        time.sleep(random.uniform(0, backoff))
-        return safe_execute(task_id, attempt + 1)
+def retry_with_jitter(attempt, base=2, cap=60):
+    wait = min(cap, base * (2 ** attempt))
+    time.sleep(random.uniform(0, wait))
 ```
+2. **Idempotency Keys**:
+Required to avoid duplicate processing during retries.
+`SET key_uuid "LOCKED" NX EX 300` 
+3. **Worker Queues**:
+* Visibility timeout must exceed (Processing + Backoff).
+* Implement Dead Letter Queues (DLQ) for terminal failures.
+* Use `idempotency_key` in message headers for consumer safety.
