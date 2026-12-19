@@ -1,19 +1,16 @@
 import subprocess
+import os
 
-def batch_normalize_audio(file_paths: list[str], target_loudness: float = -16.0):
-    """Applies the EBU R128 loudnorm filter to a batch of files via FFmpeg."""
-    processed_buffers = []
-    filter_cfg = f"loudnorm=I={target_loudness}:LRA=11:TP=-1.5"
-
-    for path in file_paths:
+def normalize_audio_batch(input_paths, output_dir):
+    """Applies loudnorm filter to batches of audio files via FFmpeg."""
+    os.makedirs(output_dir, exist_ok=True)
+    for path in input_paths:
         cmd = [
-            "ffmpeg", "-y", "-i", path,
-            "-af", filter_cfg,
-            "-ar", "48000", "-f", "wav", "-"
+            'ffmpeg', '-y', '-i', path,
+            '-af', 'loudnorm=I=-16:TP=-1.5:LRA=11',
+            os.path.join(output_dir, os.path.basename(path))
         ]
-        # Execute subprocess and capture the normalized PCM stream
-        with subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) as proc:
-            audio_data = proc.stdout.read()
-            processed_buffers.append(audio_data)
-
-    return processed_buffers
+        try:
+            subprocess.run(cmd, check=True, capture_output=True)
+        except subprocess.CalledProcessError as e:
+            print(f"Error processing {path}: {e.stderr.decode()}")
