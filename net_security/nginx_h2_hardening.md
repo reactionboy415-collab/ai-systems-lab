@@ -1,17 +1,18 @@
-### Nginx Hardening & Fail2Ban Rules
+### Nginx Hardening & Fail2ban Integration
 
 ```nginx
-# /etc/nginx/conf.d/hardened.conf
+# Security Headers & H2 Configuration
 http2_max_concurrent_streams 128;
-add_header Strict-Transport-Security "max-age=31536000" always;
+add_header Strict-Transport-Security "max-age=31536000; includeSubDomains; preload" always;
 add_header X-Frame-Options DENY;
 ssl_protocols TLSv1.2 TLSv1.3;
 ssl_ciphers ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256;
 ```
 
 ```ini
-# /etc/fail2ban/filter.d/nginx-hardened.conf
+# /etc/fail2ban/filter.d/nginx-h2-reset.conf
 [Definition]
-failregex = ^<HOST>.*"(GET|POST).*" (401|403|444)
-# Mitigates unauthorized access attempts and probes
+failregex = ^<HOST> -.*"PRI \* HTTP/2\.0".* 400
+ignoreregex =
+# Mitigates rapid stream resets and invalid protocol handshakes
 ```
