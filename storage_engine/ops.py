@@ -1,17 +1,18 @@
-import fcntl, sqlite3, contextlib
+import sqlite3, json, os
+from tempfile import NamedTemporaryFile
 
-@contextlib.contextmanager
-def atomic_write(path):
-    with open(path, 'r+') as f:
-        fcntl.flock(f, fcntl.LOCK_EX)
-        try: yield f
-        finally: fcntl.flock(f, fcntl.LOCK_UN)
+def optimize_db(path):
+    with sqlite3.connect(path) as c:
+        [c.execute(f"PRAGMA {p};") for p in ["journal_mode=WAL", "synchronous=NORMAL"]]
 
-def tune_sqlite(conn: sqlite3.Connection):
-    conn.execute("PRAGMA journal_mode=WAL;")
-    conn.execute("PRAGMA synchronous=NORMAL;")
-    conn.execute("PRAGMA cache_size=-64000;")
+def atomic_save(path, data):
+    with NamedTemporaryFile('w', dir=os.path.dirname(path), delete=False) as f:
+        json.dump(data, f)
+        temp = f.name
+    os.replace(temp, path)
 
-def evict_oldest(cache: dict, limit: int):
-    while len(cache) > limit:
-        cache.pop(next(iter(cache)))
+class Evictor:
+    def __init__(self, limit=100): self.c = {}
+    def add(self, k, v):
+        if len(self.c) >= 100: self.c.pop(next(iter(self.c)))
+        self.c[k] = v
