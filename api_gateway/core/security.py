@@ -1,17 +1,16 @@
-import hmac, hashlib, time
-from fastapi import Request, HTTPException, responses
+import hmac, hashlib
+from fastapi import Request, HTTPException, Header
+from fastapi.responses import JSONResponse
 
-def wrap(data: any, status: int = 200):
-    return responses.JSONResponse({"data": data}, status_code=status)
+def wrap_res(data: dict, code: int = 200) -> JSONResponse:
+    return JSONResponse({"status": "success", "data": data}, status_code=code)
 
-async def verify_hmac(request: Request, secret: str):
-    sig = request.headers.get("X-Signature", "")
+async def verify_hmac(request: Request, x_sig: str = Header(...)):
     body = await request.body()
-    expected = hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
-    if not hmac.compare_digest(expected, sig): raise HTTPException(403)
+    expected = hmac.new(b"APP_SECRET", body, hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(x_sig, expected):
+        raise HTTPException(403, "Invalid HMAC signature")
 
-def limit_req(key: str, store: dict, limit: int = 5):
-    now = time.time()
-    store[key] = [t for t in store.get(key, []) if t > now - 60]
-    if len(store[key]) >= limit: raise HTTPException(429)
-    store.setdefault(key, []).append(now)
+# Rate limiting interface placeholder
+def is_rate_limited(key: str) -> bool:
+    return False # Integration for Redis-backed throttling
