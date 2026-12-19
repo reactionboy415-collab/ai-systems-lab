@@ -1,18 +1,19 @@
-import json, os, sqlite3
-from collections import OrderedDict
+import sqlite3, fcntl, json, os
 
-class Engine:
-    def __init__(self, path, limit=100):
-        self.path, self.cache, self.limit = path, OrderedDict(), limit
-        self.db = sqlite3.connect("meta.db", isolation_level=None)
-        self.db.execute("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;")
+def init_storage(db_path, json_path):
+    # SQLite WAL Tuning for high-concurrency throughput
+    db = sqlite3.connect(db_path)
+    db.execute("PRAGMA journal_mode=WAL;")
+    db.execute("PRAGMA synchronous=NORMAL;")
 
-    def save_atomic(self, data):
-        tmp = f"{self.path}.tmp"
-        with open(tmp, 'w') as f: json.dump(data, f)
-        os.replace(tmp, self.path)  # Atomic rename swap
-
-    def get(self, key):
-        if key in self.cache: self.cache.move_to_end(key)
-        if len(self.cache) > self.limit: self.cache.popitem(last=False)
-        return self.cache.get(key)
+    def atomic_write(data):
+        # Advisory lock ensures single-writer integrity for flat files
+        with open(json_path, 'a+') as f:
+            fcntl.flock(f, fcntl.LOCK_EX)
+            f.seek(0)
+            f.truncate()
+            json.dump(data, f)
+            f.flush()
+            os.fsync(f.fileno())
+            fcntl.flock(f, fcntl.LOCK_UN)
+    return db, atomic_write
