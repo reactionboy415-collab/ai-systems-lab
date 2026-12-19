@@ -1,17 +1,18 @@
 #!/bin/bash
-PORT=${1:-8080}
-MAX_JOURNAL_AGE="3d"
+set -euo pipefail
 
-# 1. Port Monitoring
-if ! ss -tuln | grep -q ":$PORT "; then
-    echo "Error: Port $PORT unreachable" >&2
-    exit 1
+TARGET_SVC="nginx"
+LISTEN_PORT=80
+LOG_LIMIT="200M"
+
+echo "[$(date)] Maintenance started: vacuuming journals to ${LOG_LIMIT}"
+journalctl --vacuum-size="${LOG_LIMIT}" >/dev/null 2>&1
+
+echo "[$(date)] Monitoring health: port ${LISTEN_PORT}"
+if ! ss -tulpn | grep -q ":${LISTEN_PORT} "; then
+  echo "Service ${TARGET_SVC} down on port ${LISTEN_PORT}. Restarting..."
+  systemctl restart "${TARGET_SVC}"
+else
+  echo "Service ${TARGET_SVC} is healthy."
 fi
-
-# 2. Journald Maintenance
-journalctl --vacuum-time=$MAX_JOURNAL_AGE --quiet
-
-# 3. Systemd Watchdog Signal
-if [[ -n "$NOTIFY_SOCKET" ]]; then
-    systemd-notify --ready --status="Port $PORT OK | Journal cleaned" WATCHDOG=1
-fi
+# End of health watchdog script
