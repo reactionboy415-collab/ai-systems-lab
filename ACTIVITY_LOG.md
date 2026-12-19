@@ -36,3 +36,4 @@
 - `2026-12-20 01:18:17 IST` **[distributed_sys]** — Logged architecture note on *Exponential backoff with jitter, idempotency keys, and worker queues*
 - `2026-12-20 01:52:54 IST` **[storage_engine]** — Logged architecture note on *Atomic flat-file JSON locking, SQLite WAL tuning, and cache eviction*
 - `2026-12-20 02:28:54 IST` **[storage_engine]** — Logged architecture note on *Atomic flat-file JSON locking, SQLite WAL tuning, and cache eviction*
+- `2026-12-20 03:20:42 IST` **[media_pipeline]** — Logged architecture note on *FFmpeg subprocess wrappers, audio loudnorm filters, and frame batching*
