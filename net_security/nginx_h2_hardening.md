@@ -1,18 +1,16 @@
-### Nginx Hardening & Fail2ban Integration
-
+### Nginx Hardening & Fail2Ban
 ```nginx
-# Security Headers & H2 Configuration
-http2_max_concurrent_streams 128;
-add_header Strict-Transport-Security "max-age=31536000; includeSubDomains; preload" always;
-add_header X-Frame-Options DENY;
+# /etc/nginx/conf.d/security.conf
 ssl_protocols TLSv1.2 TLSv1.3;
-ssl_ciphers ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256;
+ssl_prefer_server_ciphers off;
+add_header Strict-Transport-Security "max-age=63072000" always;
+add_header Content-Security-Policy "default-src 'self'; frame-ancestors 'none';" always;
+http2_max_concurrent_streams 128;
 ```
 
 ```ini
-# /etc/fail2ban/filter.d/nginx-h2-reset.conf
+# /etc/fail2ban/filter.d/nginx-scan.conf
 [Definition]
-failregex = ^<HOST> -.*"PRI \* HTTP/2\.0".* 400
+failregex = ^<HOST> -.*"(GET|POST).*(?i)(\.env|admin|config).*" 404
 ignoreregex =
-# Mitigates rapid stream resets and invalid protocol handshakes
 ```
