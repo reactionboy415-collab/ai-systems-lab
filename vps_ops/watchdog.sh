@@ -1,19 +1,16 @@
 #!/bin/bash
-# Minimalist VPS watchdog and maintenance
-CHECK_PORT=80
-TARGET_SVC="nginx"
+# Monitor app port and rotate logs to save VPS space
+APP_PORT=8080
+APP_SVC="webapp.service"
 
-echo "--- VPS Health Check: $(date) ---"
-
-# Clean logs older than 2 days to prevent disk bloat
-journalctl --vacuum-time=2d --quiet
-
-# Check if port is active; if not, attempt service restart
-if ! ss -tulpn | grep -q ":${CHECK_PORT} "; then
-  echo "Port ${CHECK_PORT} unreachable. Restarting ${TARGET_SVC}..."
-  systemctl restart "${TARGET_SVC}"
-else
-  echo "Service ${TARGET_SVC} on port ${CHECK_PORT} is healthy."
+if ! ss -tuln | grep -q ":$APP_PORT "; then
+  echo "Port $APP_PORT down. Restarting $APP_SVC..."
+  systemctl restart "$APP_SVC"
 fi
 
-# Note: Add to crontab: */5 * * * * /path/to/watchdog.sh
+# Vacuum journald logs older than 2 days
+journalctl --vacuum-time=2d
+
+# Check systemd failed units
+FAILED=$(systemctl list-units --state=failed --no-legend | wc -l)
+[ "$FAILED" -gt 0 ] && echo "Warning: $FAILED failed units detected."
