@@ -1,16 +1,17 @@
 #!/bin/bash
-# Monitor app port and rotate logs to save VPS space
-APP_PORT=8080
-APP_SVC="webapp.service"
+# VPS Maintenance: Port monitoring & Journald cleanup
+PORT=8080
+SERVICE="app-service"
 
-if ! ss -tuln | grep -q ":$APP_PORT "; then
-  echo "Port $APP_PORT down. Restarting $APP_SVC..."
-  systemctl restart "$APP_SVC"
-fi
-
-# Vacuum journald logs older than 2 days
+# 1. Journald Cleanup: Keep only last 2 days of logs to save space
+echo "Cleaning up system logs..."
 journalctl --vacuum-time=2d
 
-# Check systemd failed units
-FAILED=$(systemctl list-units --state=failed --no-legend | wc -l)
-[ "$FAILED" -gt 0 ] && echo "Warning: $FAILED failed units detected."
+# 2. Port Monitoring: Restart service if port is not listening
+if ! ss -tuln | grep -q ":$PORT "; then
+    echo "[$(date)] Error: Port $PORT down. Restarting $SERVICE..." >&2
+    systemctl restart "$SERVICE"
+    logger "watchdog: restarted $SERVICE due to port failure"
+else
+    echo "[$(date)] Health check passed: $SERVICE active on $PORT"
+fi
