@@ -1,20 +1,19 @@
-import json, os, sqlite3, collections
+import sqlite3, json, fcntl
+from collections import OrderedDict
 
-class HybridStore:
-    def __init__(self, db_path, cap=1024):
-        self.db = sqlite3.connect(db_path, isolation_level=None)
-        self.db.execute("PRAGMA journal_mode=WAL;")
-        self.db.execute("PRAGMA synchronous=NORMAL;")
-        self.cache = collections.OrderedDict()
-        self.cap = cap
+class StorageEngine:
+    def __init__(self, db_path, limit=100):
+        self.conn = sqlite3.connect(db_path, isolation_level=None)
+        self.conn.execute("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;")
+        self.cache, self.limit = OrderedDict(), limit
 
-    def persist_atomic(self, path, data):
-        tmp = f"{path}.{os.getpid()}.tmp"
-        with open(tmp, 'w') as f: 
+    def atomic_json_dump(self, path, data):
+        with open(path, 'w') as f:
+            fcntl.flock(f, fcntl.LOCK_EX)
             json.dump(data, f)
-        os.replace(tmp, path)
+            f.flush()
 
-    def cache_put(self, key, val):
-        if key in self.cache: self.cache.move_to_end(key)
+    def put_cache(self, key, val):
         self.cache[key] = val
-        if len(self.cache) > self.cap: self.cache.popitem(last=False)
+        if len(self.cache) > self.limit:
+            self.cache.popitem(last=False)
