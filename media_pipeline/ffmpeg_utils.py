@@ -1,18 +1,17 @@
 import subprocess
 
-def normalize_audio(input_file: str, output_file: str):
-    """Executes FFmpeg loudnorm filter for R128 compliance."""
-    command = [
-        "ffmpeg", "-i", input_file, "-af", "loudnorm=I=-23:LRA=7:tp=-2",
-        "-c:a", "pcm_s16le", "-ar", "48000", "-y", output_file
-    ]
-    return subprocess.run(command, check=True, capture_output=True)
+def batch_process_loudnorm(tasks):
+    """Processes a list of (input, output) audio frames/segments."""
+    for input_file, output_file in tasks:
+        cmd = [
+            "ffmpeg", "-i", input_file, "-y",
+            "-af", "loudnorm=I=-16:TP=-1.5:LRA=11",
+            "-f", "flac", output_file
+        ]
+        try:
+            subprocess.run(cmd, check=True, capture_output=True)
+        except subprocess.CalledProcessError as e:
+            print(f"Error processing {input_file}: {e.stderr}")
+            continue
 
-def frame_batcher(stream, size: int = 30):
-    """Batches raw frame sequences to optimize processing throughput."""
-    batch = []
-    for frame in stream:
-        batch.append(frame)
-        if len(batch) >= size:
-            yield batch
-            batch = []
+# Usage: batch_process_loudnorm([('f1.wav', 'f1_norm.wav')])
