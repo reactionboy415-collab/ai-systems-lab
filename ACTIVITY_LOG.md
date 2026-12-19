@@ -33,3 +33,4 @@
 - `2026-12-19 03:48:32 IST` **[media_pipeline]** — Logged architecture note on *FFmpeg subprocess wrappers, audio loudnorm filters, and frame batching*
 - `2026-12-19 05:06:22 IST` **[distributed_sys]** — Logged architecture note on *Exponential backoff with jitter, idempotency keys, and worker queues*
 - `2026-12-20 00:10:02 IST` **[vps_ops]** — Logged architecture note on *Linux VPS systemd watchdog scripts, journald cleanup, and port monitoring*
+- `2026-12-20 01:18:17 IST` **[distributed_sys]** — Logged architecture note on *Exponential backoff with jitter, idempotency keys, and worker queues*
