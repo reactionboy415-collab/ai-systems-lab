@@ -1,18 +1,19 @@
 #!/bin/bash
+# VPS Maintenance: Log vacuuming, port check, and systemd watchdog
 set -euo pipefail
 
-TARGET_SVC="nginx"
-LISTEN_PORT=80
-LOG_LIMIT="200M"
+# 1. Cleanup journald logs older than 2 days
+journalctl --vacuum-time=2d --quiet
 
-echo "[$(date)] Maintenance started: vacuuming journals to ${LOG_LIMIT}"
-journalctl --vacuum-size="${LOG_LIMIT}" >/dev/null 2>&1
-
-echo "[$(date)] Monitoring health: port ${LISTEN_PORT}"
-if ! ss -tulpn | grep -q ":${LISTEN_PORT} "; then
-  echo "Service ${TARGET_SVC} down on port ${LISTEN_PORT}. Restarting..."
-  systemctl restart "${TARGET_SVC}"
-else
-  echo "Service ${TARGET_SVC} is healthy."
+# 2. Monitor critical ports (e.g., 22, 80, 443)
+PORT_STATUS=$(ss -tulpn | grep -E ':22|:80|:443' || true)
+if [[ -z "$PORT_STATUS" ]]; then
+    echo "CRITICAL: No active listeners on standard ports" >&2
 fi
-# End of health watchdog script
+
+# 3. Signal systemd watchdog if running as a service
+if [[ -v NOTIFY_SOCKET ]]; then
+    systemd-notify --ready --status="Logs rotated, ports monitored"
+    systemd-notify WATCHDOG=1
+fi
+echo "Maintenance cycle completed: $(date)"
