@@ -1,17 +1,16 @@
-import hmac, hashlib, time
-from fastapi import HTTPException
+import hmac, hashlib
+from fastapi import Request, HTTPException
+from fastapi.responses import JSONResponse
 
-def api_response(data: dict, success: bool = True):
-    return {"status": "ok" if success else "error", "data": data, "ts": int(time.time())}
+def wrap_response(data: dict, code: int = 200) -> JSONResponse:
+    return JSONResponse({"status": "success", "data": data}, status_code=code)
 
-def verify_webhook(payload: bytes, secret: str, signature: str):
+async def verify_hmac_signature(request: Request, secret: str):
+    signature = request.headers.get("X-Hub-Signature-256")
+    payload = await request.body()
     expected = hmac.new(secret.encode(), payload, hashlib.sha256).hexdigest()
-    if not hmac.compare_digest(expected, signature):
-        raise HTTPException(status_code=401, detail="Invalid Signature")
+    if not signature or not hmac.compare_digest(signature, expected):
+        raise HTTPException(status_code=401, detail="Invalid signature")
 
-class RateLimiter:
-    def __init__(self): self.store = {}
-    def is_valid(self, client_id: str, limit: int = 100):
-        self.store[client_id] = self.store.get(client_id, 0) + 1
-        if self.store[client_id] > limit: raise HTTPException(status_code=429)
-        return True
+# Rate limiting is handled via Redis-backed FastAPI-Limiter dependencies
+# to ensure distributed scaling across gateway instances.
