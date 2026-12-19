@@ -1,19 +1,18 @@
-import sqlite3, json, os
+import json, os, sqlite3
+from collections import OrderedDict
 
-def setup_engine(db_path, cache_path):
-    # SQLite WAL tuning for high-concurrency environments
-    conn = sqlite3.connect(db_path)
-    conn.execute("PRAGMA journal_mode=WAL;")
-    conn.execute("PRAGMA synchronous=NORMAL;")
+class Engine:
+    def __init__(self, path, limit=100):
+        self.path, self.cache, self.limit = path, OrderedDict(), limit
+        self.db = sqlite3.connect("meta.db", isolation_level=None)
+        self.db.execute("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;")
 
-    # Atomic write pattern with basic cache eviction
-    def persist_cache(cache, max_size=100):
-        if len(cache) > max_size:
-            cache.pop(next(iter(cache)))  # Basic FIFO eviction
-        
-        temp_file = f"{cache_path}.tmp"
-        with open(temp_file, 'w') as f:
-            json.dump(cache, f)
-        os.replace(temp_file, cache_path)  # Atomic rename swap
+    def save_atomic(self, data):
+        tmp = f"{self.path}.tmp"
+        with open(tmp, 'w') as f: json.dump(data, f)
+        os.replace(tmp, self.path)  # Atomic rename swap
 
-    return conn, persist_cache
+    def get(self, key):
+        if key in self.cache: self.cache.move_to_end(key)
+        if len(self.cache) > self.limit: self.cache.popitem(last=False)
+        return self.cache.get(key)
