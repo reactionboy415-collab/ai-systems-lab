@@ -1,18 +1,17 @@
-# Nginx Reverse Proxy Hardening
-
+### Nginx Hardening Configuration
 ```nginx
-server {
-    listen 443 ssl http2;
-    ssl_protocols TLSv1.2 TLSv1.3;
-    ssl_ciphers ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256;
-    
-    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
-    add_header X-Frame-Options DENY;
-    add_header X-Content-Type-Options nosniff;
-    add_header Content-Security-Policy "default-src 'self';";
+ssl_protocols TLSv1.2 TLSv1.3;
+add_header Strict-Transport-Security "max-age=63072000" always;
+add_header X-Content-Type-Options nosniff;
+http2_max_concurrent_streams 128;
+client_body_timeout 10s; client_header_timeout 10s;
+```
 
-    # Fail2ban Filter (filter.d/nginx-auth.conf)
-    # [Definition]
-    # failregex = ^<HOST> -.*"(GET|POST).*" (401|403|444)
-}
+### Fail2Ban Filter Definition
+```ini
+[Definition]
+# Detects SQLi and directory traversal probes
+failregex = ^<HOST> -.*"(GET|POST).*(\.\.|select|script).*
+            ^<HOST> -.*" (444|403|400) .*
+# Action: ban IPs triggering invalid frames or probe patterns
 ```
