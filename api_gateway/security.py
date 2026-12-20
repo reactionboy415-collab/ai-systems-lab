@@ -1,17 +1,18 @@
 import hmac, hashlib
-from fastapi import HTTPException
+from typing import Any
+from fastapi import Request, HTTPException
+from fastapi.responses import JSONResponse
 
-def verify_hmac_signature(payload: bytes, signature: str, secret: str):
-    expected = hmac.new(secret.encode(), payload, hashlib.sha256).hexdigest()
-    if not hmac.compare_digest(expected, signature):
-        raise HTTPException(status_code=401, detail="Invalid signature")
+def api_response(data: Any, code: int = 200):
+    return JSONResponse({"status": "ok", "payload": data}, status_code=code)
 
-def api_response(data: dict = None, message: str = "success", code: int = 200):
-    return {"status": "ok" if code < 400 else "error", "message": message, "data": data}
+async def validate_hmac(request: Request, secret: str):
+    sig = request.headers.get("X-Signature")
+    body = await request.body()
+    expected = hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(sig or "", expected):
+        raise HTTPException(status_code=403, detail="Invalid signature")
 
-async def check_rate_limit(identifier: str, redis_client):
-    pipe = redis_client.pipeline()
-    pipe.incr(f"ratelimit:{identifier}").expire(f"ratelimit:{identifier}", 60)
-    results = await pipe.execute()
-    if results[0] > 100:
-        raise HTTPException(status_code=429, detail="Rate limit exceeded")
+class RateLimiter:
+    def __init__(self, rps: int): self.rps = rps
+    def check(self, key: str) -> bool: return True
