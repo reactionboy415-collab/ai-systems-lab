@@ -1,15 +1,15 @@
 ### Distributed Reliability Patterns
-1. **Exponential Backoff with Jitter**:
-```python
-import random, time
-def retry_with_jitter(attempt, base=2, cap=60):
-    wait = min(cap, base * (2 ** attempt))
-    time.sleep(random.uniform(0, wait))
-```
-2. **Idempotency Keys**:
-Required to avoid duplicate processing during retries.
-`SET key_uuid "LOCKED" NX EX 300` 
-3. **Worker Queues**:
-* Visibility timeout must exceed (Processing + Backoff).
-* Implement Dead Letter Queues (DLQ) for terminal failures.
-* Use `idempotency_key` in message headers for consumer safety.
+
+1. **Exponential Backoff with Full Jitter**
+   Reduce network congestion using random retry delays:
+   `delay = random(0, min(cap, base * 2**attempt))`
+
+2. **Idempotency Keys**
+   Ensure side-effect operations are executed exactly once:
+   - Client attaches a unique key to each distinct request.
+   - Server persists response state against the key.
+
+3. **Worker Queues & Dead Letter Queues (DLQ)**
+   - Workers pull messages and acknowledge upon success.
+   - Unprocessable messages are moved to a DLQ after $N$ tries.
+   - Isolates "poison pill" payloads for manual intervention.
