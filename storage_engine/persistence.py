@@ -1,19 +1,18 @@
-import sqlite3, fcntl, json, os
+import sqlite3, os, json
+from functools import lru_cache
 
-def init_storage(db_path, json_path):
-    # SQLite WAL Tuning for high-concurrency throughput
-    db = sqlite3.connect(db_path)
-    db.execute("PRAGMA journal_mode=WAL;")
-    db.execute("PRAGMA synchronous=NORMAL;")
+class StorageProvider:
+    def __init__(self, db_path: str):
+        self.db_path = db_path
 
-    def atomic_write(data):
-        # Advisory lock ensures single-writer integrity for flat files
-        with open(json_path, 'a+') as f:
-            fcntl.flock(f, fcntl.LOCK_EX)
-            f.seek(0)
-            f.truncate()
-            json.dump(data, f)
-            f.flush()
-            os.fsync(f.fileno())
-            fcntl.flock(f, fcntl.LOCK_UN)
-    return db, atomic_write
+    @lru_cache(maxsize=32)
+    def get_conn(self):
+        conn = sqlite3.connect(self.db_path, timeout=5)
+        conn.executescript("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;")
+        return conn
+
+    def atomic_json_write(self, target_path: str, payload: dict):
+        temp_file = f"{target_path}.{os.getpid()}.tmp"
+        with open(temp_file, "w") as f:
+            json.dump(payload, f, indent=2)
+        os.replace(temp_file, target_path)
