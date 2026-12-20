@@ -1,18 +1,19 @@
 #!/bin/bash
-# VPS Maintenance: Monitors port health and rotates logs
-set -euo pipefail
+# VPS Ops: Journal cleanup and Port Watchdog
+PORT=8080
+SERVICE="web-app"
 
-CHECK_PORT=80
-TARGET_SERVICE="nginx"
-MAX_LOG_SIZE="500M"
+echo "[$(date)] Starting maintenance..."
 
-# Vacuum journald logs to reclaim space
-journalctl --vacuum-size="$MAX_LOG_SIZE" --vacuum-time=3d >/dev/null 2>&1
+# Vacuum journal logs older than 3 days
+journalctl --vacuum-time=3d
 
-# Restart service if port is non-responsive
-if ! ss -tuln | grep -q ":$CHECK_PORT "; then
-    echo "[$(date)] Port $CHECK_PORT inactive. Restarting $TARGET_SERVICE."
-    systemctl restart "$TARGET_SERVICE"
+# Check if port is listening via socket statistics
+if ! ss -tulpn | grep -q ":$PORT "; then
+  echo "Port $PORT not found. Restarting $SERVICE..."
+  systemctl restart "$SERVICE"
+else
+  echo "Service $SERVICE is healthy."
 fi
 
-echo "Execution complete: System health verified."
+echo "Maintenance task completed."
