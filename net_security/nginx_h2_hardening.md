@@ -1,17 +1,24 @@
-### Nginx Hardening Configuration
+### Nginx Hardening & Fail2ban Configuration
+
 ```nginx
-ssl_protocols TLSv1.2 TLSv1.3;
-add_header Strict-Transport-Security "max-age=63072000" always;
-add_header X-Content-Type-Options nosniff;
-http2_max_concurrent_streams 128;
-client_body_timeout 10s; client_header_timeout 10s;
+# /etc/nginx/conf.d/hardened.conf
+server {
+    listen 443 ssl http2;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_prefer_server_ciphers on;
+    add_header Strict-Transport-Security "max-age=31536000" always;
+    add_header X-Frame-Options DENY;
+    add_header X-Content-Type-Options nosniff;
+    add_header Content-Security-Policy "default-src 'self'";
+}
 ```
 
-### Fail2Ban Filter Definition
 ```ini
-[Definition]
-# Detects SQLi and directory traversal probes
-failregex = ^<HOST> -.*"(GET|POST).*(\.\.|select|script).*
-            ^<HOST> -.*" (444|403|400) .*
-# Action: ban IPs triggering invalid frames or probe patterns
+# /etc/fail2ban/jail.d/nginx.local
+[nginx-http-auth]
+enabled = true
+filter = nginx-http-auth
+port = http,https
+logpath = /var/log/nginx/error.log
+maxretry = 3
 ```
