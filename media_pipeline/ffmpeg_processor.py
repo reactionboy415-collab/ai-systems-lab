@@ -1,17 +1,18 @@
 import subprocess
 
-def batch_process_audio(input_paths: list[str], output: str):
-    """Wraps FFmpeg to apply loudnorm filters over multiple audio frames."""
-    inputs = [arg for path in input_paths for arg in ("-i", path)]
-    filter_cfg = f"concat=n={len(input_paths)}:v=0:a=1,loudnorm=I=-16"
-    cmd = ["ffmpeg", "-y", "-hide_banner"] + inputs + ["-filter_complex", filter_cfg, output]
+def stream_normalized_audio(input_file: str, batch_size: int = 4096):
+    """FFmpeg wrapper for EBU R128 loudnorm filtering and frame batching."""
+    command = [
+        "ffmpeg", "-i", input_file, "-af", "loudnorm=I=-24:LRA=7:tp=-2.0",
+        "-f", "s16le", "-acodec", "pcm_s16le", "-ac", "1", "pipe:1"
+    ]
+    process = subprocess.Popen(command, stdout=subprocess.PIPE, bufsize=10**6)
     try:
-        proc = subprocess.run(cmd, capture_output=True, check=True, text=True)
-        return proc.returncode == 0
-    except subprocess.CalledProcessError as err:
-        print(f"Pipeline Error: {err.stderr}")
-        return False
-
-if __name__ == "__main__":
-    # Batching two audio segments into a normalized output
-    batch_process_audio(["segment_1.wav", "segment_2.wav"], "final.mp3")
+        while True:
+            chunk = process.stdout.read(batch_size)
+            if not chunk:
+                break
+            yield chunk
+    finally:
+        process.terminate()
+        process.wait()
