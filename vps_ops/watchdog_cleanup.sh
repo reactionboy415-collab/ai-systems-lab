@@ -1,16 +1,17 @@
 #!/bin/bash
+# VPS Maintenance: Log rotation and health check
 set -euo pipefail
 
-# Cleanup journald logs to 100M
-journalctl --vacuum-size=100M
+echo "--- Cleaning logs ---"
+journalctl --vacuum-time=2d
 
-# Monitor port 80 and restart service if missing
-CHECK_PORT=80
-if ss -tuln | grep -q ":$CHECK_PORT "; then
-    echo "Port $CHECK_PORT status: OK"
+PORT=8080
+SERVICE="api-gateway"
+
+if ! ss -tuln | grep -q ":$PORT "; then
+  echo "Port $PORT down. Restarting $SERVICE..."
+  systemctl restart "$SERVICE"
+  logger "WATCHDOG: Restarted $SERVICE due to port $PORT failure"
 else
-    echo "Port $CHECK_PORT status: DOWN. Triggering restart..."
-    systemctl restart nginx || echo "Failed to restart nginx"
+  echo "Service $SERVICE is healthy on port $PORT"
 fi
-
-echo "VPS maintenance tasks completed at $(date)"
