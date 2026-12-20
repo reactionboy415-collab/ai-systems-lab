@@ -1,18 +1,18 @@
-import sqlite3, fcntl, json
+import os, json, sqlite3
 
-class HybridStorage:
-    def __init__(self, db_path):
-        self.db = sqlite3.connect(db_path, isolation_level=None)
-        self.db.execute("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;")
+class StorageEngine:
+    def __init__(self, db_path="data.db"):
+        self.conn = sqlite3.connect(db_path)
+        self.conn.execute("PRAGMA journal_mode=WAL;")
+        self.conn.execute("PRAGMA synchronous=NORMAL;")
         self.cache = {}
 
-    def atomic_write(self, path, data):
-        with open(path, "w") as f:
-            fcntl.flock(f, fcntl.LOCK_EX)
-            json.dump(data, f)
-            fcntl.flock(f, fcntl.LOCK_UN)
+    def atomic_write_json(self, data, path="state.json"):
+        temp_path = f"{path}.tmp"
+        with open(temp_path, 'w') as f: json.dump(data, f)
+        os.replace(temp_path, path)
 
-    def push_cache(self, key, val):
-        if len(self.cache) > 500:
+    def update_cache(self, key, value, limit=128):
+        if len(self.cache) >= limit:
             self.cache.pop(next(iter(self.cache)))
-        self.cache[key] = val
+        self.cache[key] = value
