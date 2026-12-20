@@ -1,22 +1,16 @@
-### Resilient Task Execution
+### Resilience Design: Safe Job Retries
 
-```python
-import time, random
+1. **Idempotency Key**: Each task includes a unique `request_id`. Workers check
+   distributed storage (e.g., Redis) to ensure exactly-once processing.
 
-def safe_execute(idempotency_key, task_fn, max_retries=3):
-    """Executes a task with exponential backoff, jitter, and idempotency."""
-    for attempt in range(max_retries):
-        try:
-            return task_fn(idempotency_key)
-        except Exception as e:
-            if attempt == max_retries - 1: raise e
-            # Backoff: 2^n + jitter to desynchronize retries
-            delay = (2 ** attempt) + random.random()
-            time.sleep(delay)
+2. **Exponential Backoff with Jitter**:
+   Calculated as: `sleep = random(0, min(cap, base * 2**attempt))`
+   This prevents synchronized retry spikes across multiple worker nodes.
 
-def worker_loop(queue):
-    while not queue.empty():
-        msg = queue.get()
-        # msg['id'] serves as the Idempotency Key
-        safe_execute(msg['id'], process_payload)
-```
+3. **Queue Strategy**:
+   - Job arrives with `idempotency_key` and current `attempt` count.
+   - Worker checks if key exists in cache; if so, skips execution.
+   - On failure, calculate jittered delay for the next attempt.
+   - Re-queue message with a visibility timeout set to the delay.
+   - Max retry threshold (e.g., 5) prevents infinite poison-pill loops.
+   - Success results in committing the key with a 24h TTL.
