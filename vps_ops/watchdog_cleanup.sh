@@ -1,17 +1,18 @@
 #!/bin/bash
-# VPS Maintenance: Log rotation and health check
-set -euo pipefail
+# VPS maintenance script for logs and service health
+TARGET_PORT=8080
+TARGET_SERVICE="backend"
+LOG_RETENTION="500M"
 
-echo "--- Cleaning logs ---"
-journalctl --vacuum-time=2d
+echo "[$(date)] Running VPS maintenance tasks..."
 
-PORT=8080
-SERVICE="api-gateway"
+# Clean systemd journal logs to free disk space
+journalctl --vacuum-size=$LOG_RETENTION
 
-if ! ss -tuln | grep -q ":$PORT "; then
-  echo "Port $PORT down. Restarting $SERVICE..."
-  systemctl restart "$SERVICE"
-  logger "WATCHDOG: Restarted $SERVICE due to port $PORT failure"
+# Check if port is listening and restart service if necessary
+if ! ss -tulpn | grep -q ":$TARGET_PORT "; then
+  echo "Port $TARGET_PORT down. Restarting $TARGET_SERVICE..."
+  systemctl restart $TARGET_SERVICE
 else
-  echo "Service $SERVICE is healthy on port $PORT"
+  echo "Service is healthy on port $TARGET_PORT"
 fi
