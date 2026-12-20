@@ -1,18 +1,16 @@
 import subprocess
+from typing import List, Generator
 
-def stream_normalized_batches(input_file, frame_dim=(1920, 1080), batch_size=10):
-    """Wraps FFmpeg to apply loudnorm and batch raw RGB frames."""
-    args = [
-        "ffmpeg", "-i", input_file,
-        "-af", "loudnorm=I=-16:TP=-1.5:LRA=11",
-        "-f", "rawvideo", "-pix_fmt", "rgb24", "pipe:1"
-    ]
-    bytes_per_frame = frame_dim[0] * frame_dim[1] * 3
-    with subprocess.Popen(args, stdout=subprocess.PIPE, bufsize=10**8) as proc:
-        while True:
-            chunk = proc.stdout.read(bytes_per_frame * batch_size)
-            if not chunk:
-                break
-            yield chunk
+class FFmpegWrapper:
+    def __init__(self, binary: str = "ffmpeg"):
+        self.binary = binary
 
-# Usage: generator = stream_normalized_batches("video.mp4")
+    def normalize_audio(self, src: str, dst: str) -> None:
+        """Run EBU R128 normalization filter via FFmpeg subprocess."""
+        args = [self.binary, "-i", src, "-af", "loudnorm", "-y", dst]
+        subprocess.run(args, check=True, capture_output=True)
+
+    def chunk_frames(self, frames: List[bytes], size: int) -> Generator:
+        """Yield fixed-size batches from raw frame sequence for ingestion."""
+        for i in range(0, len(frames), size):
+            yield frames[i : i + size]
