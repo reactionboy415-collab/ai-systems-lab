@@ -1,16 +1,18 @@
 import subprocess
-import os
 
-def normalize_audio_batch(input_paths, output_dir):
-    """Applies loudnorm filter to batches of audio files via FFmpeg."""
-    os.makedirs(output_dir, exist_ok=True)
+def batch_normalize(input_paths: list[str], lufs: int = -16):
+    """Process audio files in batches using FFmpeg loudnorm filter."""
+    results = []
     for path in input_paths:
         cmd = [
-            'ffmpeg', '-y', '-i', path,
-            '-af', 'loudnorm=I=-16:TP=-1.5:LRA=11',
-            os.path.join(output_dir, os.path.basename(path))
+            "ffmpeg", "-i", path,
+            "-af", f"loudnorm=I={lufs}:TP=-1.5:LRA=11",
+            "-f", "wav", "pipe:1"
         ]
-        try:
-            subprocess.run(cmd, check=True, capture_output=True)
-        except subprocess.CalledProcessError as e:
-            print(f"Error processing {path}: {e.stderr.decode()}")
+        proc = subprocess.run(cmd, capture_output=True, check=True)
+        results.append(proc.stdout)
+        if len(results) >= 5:  # Define batch size threshold
+            yield results
+            results = []
+    if results:
+        yield results
