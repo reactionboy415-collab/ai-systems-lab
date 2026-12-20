@@ -1,15 +1,15 @@
 import hmac, hashlib
-from fastapi import Request, HTTPException
+from fastapi import HTTPException
 from fastapi.responses import JSONResponse
 
-def api_response(data: any, code: int = 200) -> JSONResponse:
-    return JSONResponse(status_code=code, content={"status": "success", "result": data})
-
-async def verify_hmac(request: Request, secret: str):
-    signature = request.headers.get("X-Hub-Signature-256", "")
-    body = await request.body()
+def verify_hmac(body: bytes, signature: str, secret: str):
     expected = hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
-    if not hmac.compare_digest(f"sha256={expected}", signature):
+    if not hmac.compare_digest(expected, signature):
         raise HTTPException(status_code=401, detail="Invalid HMAC signature")
 
-# Note: Rate limiting is handled via the 'slowapi' extension in dependencies.py
+def wrap_response(payload: dict, status_code: int = 200):
+    return JSONResponse(content={"success": True, "data": payload}, status_code=status_code)
+
+def rate_limit_key(request):
+    # Strategy: generate unique key for Redis based on IP or API Key
+    return f"rate_limit:{request.client.host}"
