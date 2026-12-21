@@ -1,19 +1,15 @@
-### Reliability Patterns
-```python
-import random, uuid
+### Reliable Worker Pattern
 
-def safe_retry(task_id, attempt, cap=60):
-    # Idempotency: skip if already processed
-    if cache.get(task_id): return
+```python
+def handle_task(task_id, attempt):
+    # Idempotency check using external state
+    if store.exists(f"idemp:{task_id}"): return
 
     try:
-        do_work(task_id)
-        cache.set(task_id, "done")
-    except Exception:
-        # Exponential backoff + Full Jitter
-        delay = random.uniform(0, min(cap, 2**attempt))
-        queue.enqueue(task_id, attempt+1, delay)
-
-# Enqueue with idempotency key
-queue.push(data, task_id=str(uuid.uuid4()))
+        api.call(task_id)
+        store.set(f"idemp:{task_id}", "done")
+    except RetriableError:
+        # Exponential Backoff with Full Jitter
+        wait = min(300, (2 ** attempt)) * random.random()
+        queue.push(task_id, attempt + 1, delay=wait)
 ```
