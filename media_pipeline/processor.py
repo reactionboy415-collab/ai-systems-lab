@@ -1,17 +1,15 @@
 import subprocess
 
-def process_audio_batch(io_pairs: list[tuple[str, str]]):
-    """Wraps FFmpeg to apply EBU R128 normalization across file batches."""
-    for i, (input_path, output_path) in enumerate(io_pairs):
-        cmd = [
-            "ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
-            "-i", input_path,
-            "-af", "loudnorm=I=-16:TP=-1.5:LRA=11",
-            "-f", "wav", output_path
-        ]
-        print(f"Processing frame-aligned batch segment: {i}")
-        subprocess.run(cmd, check=True)
+class FFmpegProcessor:
+    def normalize_audio(self, input_file: str, output_file: str):
+        """Apply EBU R128 loudnorm filter via subprocess."""
+        cmd = ["ffmpeg", "-i", input_file, "-af", "loudnorm=I=-16:TP=-1.5:LRA=11", output_file]
+        return subprocess.run(cmd, check=True, capture_output=True)
 
-if __name__ == "__main__":
-    # Example usage for a frame/audio segment batch workflow
-    process_audio_batch([("chunk_01.wav", "norm_01.wav")])
+    def extract_batch_frames(self, input_file: str, output_pattern: str, interval: int = 10):
+        """Extract every Nth frame using the select filter for efficiency."""
+        cmd = [
+            "ffmpeg", "-i", input_file, "-vf", f"select='not(mod(n,{interval}))'",
+            "-vsync", "vfr", "-q:v", "2", output_pattern
+        ]
+        return subprocess.run(cmd, check=True, capture_output=True)
