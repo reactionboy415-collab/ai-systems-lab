@@ -1,17 +1,19 @@
-import asyncio
-from typing import AsyncGenerator, List, Callable
+import asyncio, functools
 
-def async_retry(retries: int = 3):
-    def decorator(func: Callable):
+def retry_async(attempts: int = 3):
+    def decorator(func):
+        @functools.wraps(func)
         async def wrapper(*args, **kwargs):
-            for i in range(retries):
+            for i in range(attempts):
                 try: return await func(*args, **kwargs)
-                except Exception:
-                    if i == retries - 1: raise
+                except Exception as e:
+                    if i == attempts - 1: raise e
+                    await asyncio.sleep(2**i)
         return wrapper
     return decorator
 
-async def semaphore_stream(items: List[int], sem: asyncio.Semaphore) -> AsyncGenerator[int, None]:
-    async with sem:
-        for item in items:
-            yield item * 2 # Process items within concurrency bounds
+async def throttled_generator(items, limit: int, worker):
+    sem = asyncio.Semaphore(limit)
+    async def safe_run(item):
+        async with sem: return await worker(item)
+    for item in items: yield await safe_run(item)
