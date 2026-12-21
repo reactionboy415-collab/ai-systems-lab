@@ -1,18 +1,16 @@
-import sqlite3, os, json
-from functools import lru_cache
-
-class StorageProvider:
-    def __init__(self, db_path: str):
-        self.db_path = db_path
-
-    @lru_cache(maxsize=32)
-    def get_conn(self):
-        conn = sqlite3.connect(self.db_path, timeout=5)
-        conn.executescript("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;")
-        return conn
-
-    def atomic_json_write(self, target_path: str, payload: dict):
-        temp_file = f"{target_path}.{os.getpid()}.tmp"
-        with open(temp_file, "w") as f:
-            json.dump(payload, f, indent=2)
-        os.replace(temp_file, target_path)
+import sqlite3, fcntl, json, os
+def configure_db(path):
+    db = sqlite3.connect(path)
+    db.execute("PRAGMA journal_mode=WAL;")
+    db.execute("PRAGMA synchronous=NORMAL;")
+    return db
+def atomic_write(path, data):
+    with open(path, "w+") as f:
+        fcntl.flock(f, fcntl.LOCK_EX)
+        tmp = f"{path}.tmp"
+        with open(tmp, "w") as tf:
+            json.dump(data, tf)
+        os.replace(tmp, path)
+def evict_lru(cache, limit=100):
+    while len(cache) > limit:
+        cache.pop(next(iter(cache)))
