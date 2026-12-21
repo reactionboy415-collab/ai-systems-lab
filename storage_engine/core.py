@@ -1,18 +1,18 @@
-import os, json, sqlite3
+import sqlite3, json, os
 
-class StorageEngine:
-    def __init__(self, db_path="data.db"):
-        self.conn = sqlite3.connect(db_path)
-        self.conn.execute("PRAGMA journal_mode=WAL;")
-        self.conn.execute("PRAGMA synchronous=NORMAL;")
-        self.cache = {}
+class Engine:
+    def __init__(self, path):
+        self.db = sqlite3.connect(path, isolation_level=None)
+        self.db.executescript("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;")
 
-    def atomic_write_json(self, data, path="state.json"):
-        temp_path = f"{path}.tmp"
-        with open(temp_path, 'w') as f: json.dump(data, f)
-        os.replace(temp_path, path)
+    def atomic_json_save(self, path, data):
+        tmp = f"{path}.tmp"
+        with open(tmp, 'w') as f:
+            json.dump(data, f)
+        os.replace(tmp, path)
 
-    def update_cache(self, key, value, limit=128):
-        if len(self.cache) >= limit:
-            self.cache.pop(next(iter(self.cache)))
-        self.cache[key] = value
+    def cache_set(self, cache, key, val, limit=500):
+        if len(cache) >= limit:
+            cache.pop(next(iter(cache)))
+        cache[key] = val
+        self.atomic_json_save(f"data/{key}.json", val)
