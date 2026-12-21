@@ -46,3 +46,4 @@
 - `2026-12-22 00:10:03 IST` **[net_security]** — Logged architecture note on *Nginx HTTP/2 reverse proxy hardening, TLS headers, and fail2ban rules*
 - `2026-12-22 00:45:45 IST` **[api_gateway]** — Logged architecture note on *FastAPI rate limiters, HMAC webhook validators, and JSON response wrappers*
 - `2026-12-22 01:54:16 IST` **[python_core]** — Logged architecture note on *Python async semaphore patterns, retry decorators, and memory-safe generators*
+- `2026-12-22 03:04:57 IST` **[media_pipeline]** — Logged architecture note on *FFmpeg subprocess wrappers, audio loudnorm filters, and frame batching*
