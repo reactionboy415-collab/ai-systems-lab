@@ -1,18 +1,17 @@
 import subprocess
 
-def process_media_stream(input_file: str, batch_size: int = 8):
-    """Normalizes audio and yields batches of raw RGB frames via FFmpeg pipe."""
-    cmd = [
-        "ffmpeg", "-i", input_file,
-        "-af", "loudnorm=I=-16:TP=-1.5:LRA=11",
-        "-f", "rawvideo", "-pix_fmt", "rgb24", "pipe:1"
-    ]
-    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, bufsize=10**8)
-    frame_bytes = 1920 * 1080 * 3
-    while True:
-        batch = [proc.stdout.read(frame_bytes) for _ in range(batch_size)]
-        batch = [f for f in batch if f and len(f) == frame_bytes]
-        if not batch:
-            break
-        yield batch
-    proc.wait()
+def process_audio_loudness(input_path: str, output_path: str):
+    """Apply EBU R128 normalization using FFmpeg subprocess."""
+    cmd = ["ffmpeg", "-i", input_path, "-af", "loudnorm=I=-24:LRA=7:tp=-2", output_path]
+    subprocess.run(cmd, check=True, capture_output=True)
+
+def batch_frames(frames: list, batch_size: int = 16):
+    """Yield video frames in fixed-size batches for inference efficiency."""
+    for i in range(0, len(frames), batch_size):
+        yield frames[i : i + batch_size]
+
+if __name__ == "__main__":
+    # Demo of batching functionality
+    sample_frames = list(range(100))
+    for batch in batch_frames(sample_frames, batch_size=32):
+        print(f"Processing batch of size: {len(batch)}")
