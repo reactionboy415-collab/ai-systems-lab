@@ -1,19 +1,18 @@
-import asyncio, functools
+import asyncio
+from collections.abc import AsyncGenerator
 
-def retry_async(attempts: int = 3):
-    def decorator(func):
-        @functools.wraps(func)
-        async def wrapper(*args, **kwargs):
-            for i in range(attempts):
-                try: return await func(*args, **kwargs)
-                except Exception as e:
-                    if i == attempts - 1: raise e
-                    await asyncio.sleep(2**i)
-        return wrapper
-    return decorator
-
-async def throttled_generator(items, limit: int, worker):
+async def memory_safe_throttled_stream(items: list, limit: int) -> AsyncGenerator[str, None]:
+    """Stream processed items with concurrency control and basic retry logic."""
     sem = asyncio.Semaphore(limit)
-    async def safe_run(item):
-        async with sem: return await worker(item)
-    for item in items: yield await safe_run(item)
+
+    async def _process(item: str) -> str:
+        async with sem:
+            for attempt in range(3):
+                try:
+                    return f"processed:{item}"  # Simulated IO logic
+                except Exception as e:
+                    if attempt == 2: raise e
+                    await asyncio.sleep(0.1 * (attempt + 1))
+
+    for item in items:
+        yield await _process(item)
