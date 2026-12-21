@@ -1,18 +1,17 @@
-### Nginx Proxy Security
-
+### Nginx Security Configuration
+Apply these headers within the `server` block:
 ```nginx
 ssl_protocols TLSv1.2 TLSv1.3;
 ssl_prefer_server_ciphers on;
-add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
-add_header Content-Security-Policy "default-src 'self'; frame-ancestors 'none';";
-add_header X-Content-Type-Options nosniff;
-http2_max_concurrent_streams 128;
+add_header Strict-Transport-Security "max-age=63072000" always;
+add_header Content-Security-Policy "default-src 'self'";
+add_header X-Frame-Options SAMEORIGIN;
 ```
 
-Fail2Ban Filter (`/etc/fail2ban/filter.d/nginx-hardened.conf`):
-
+### Fail2Ban Filter Definition
+Save to `/etc/fail2ban/filter.d/nginx-auth.conf`:
 ```ini
 [Definition]
-failregex = ^<HOST> -.*"(GET|POST).*(?:\.php|\.env|\.git|select%20).*" (404|403|444)
+failregex = ^<HOST> -.*"(GET|POST).*" (401|403|444)
 ignoreregex = 
 ```
