@@ -1,19 +1,17 @@
-# Nginx H2 Security
+### Nginx Hardening
 ```nginx
+http2_max_concurrent_streams 64;
 add_header Strict-Transport-Security "max-age=63072000" always;
-ssl_protocols TLSv1.2 TLSv1.3;
-ssl_prefer_server_ciphers off;
-# Mitigation for HTTP/2 Rapid Reset (CVE-2023-44487)
-keepalive_requests 1000;
-http2_max_concurrent_streams 128;
+add_header X-Content-Type-Options nosniff;
+limit_req_status 429;
 ```
-## Fail2Ban Jail
+### Fail2ban Filter
 ```ini
-[nginx-retry-limit]
+[nginx-dos]
 enabled = true
-filter = nginx-limit-req
 port = http,https
-logpath = /var/log/nginx/error.log
-maxretry = 10
-findtime = 600
+filter = nginx-limit-req
+maxretry = 5
+findtime = 60
+bantime = 3600
 ```
