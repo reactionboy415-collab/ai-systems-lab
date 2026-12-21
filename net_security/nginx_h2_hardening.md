@@ -1,24 +1,19 @@
-### Nginx Hardening & Fail2ban Configuration
-
+# Nginx H2 Security
 ```nginx
-# /etc/nginx/conf.d/hardened.conf
-server {
-    listen 443 ssl http2;
-    ssl_protocols TLSv1.2 TLSv1.3;
-    ssl_prefer_server_ciphers on;
-    add_header Strict-Transport-Security "max-age=31536000" always;
-    add_header X-Frame-Options DENY;
-    add_header X-Content-Type-Options nosniff;
-    add_header Content-Security-Policy "default-src 'self'";
-}
+add_header Strict-Transport-Security "max-age=63072000" always;
+ssl_protocols TLSv1.2 TLSv1.3;
+ssl_prefer_server_ciphers off;
+# Mitigation for HTTP/2 Rapid Reset (CVE-2023-44487)
+keepalive_requests 1000;
+http2_max_concurrent_streams 128;
 ```
-
+## Fail2Ban Jail
 ```ini
-# /etc/fail2ban/jail.d/nginx.local
-[nginx-http-auth]
+[nginx-retry-limit]
 enabled = true
-filter = nginx-http-auth
+filter = nginx-limit-req
 port = http,https
 logpath = /var/log/nginx/error.log
-maxretry = 3
+maxretry = 10
+findtime = 600
 ```
