@@ -1,20 +1,17 @@
-### Nginx Security & Fail2Ban
+### Nginx H2 Hardening & Fail2Ban
 
 ```nginx
-# Hardened Proxy Config
-server {
-    listen 443 ssl http2;
-    add_header Strict-Transport-Security "max-age=31536000" always;
-    add_header X-Frame-Options DENY;
-    add_header Content-Security-Policy "default-src 'self'";
-
-    location / {
-        proxy_pass http://upstream_app;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header Host $host;
-    }
-}
+# Security Headers & H2 Tuning
+http2_max_concurrent_streams 128;
+ssl_protocols TLSv1.2 TLSv1.3;
+add_header Strict-Transport-Security "max-age=63072000" always;
+add_header X-Content-Type-Options nosniff;
 ```
 
-# Fail2Ban Filter Regex
-failregex = ^<HOST> -.*"(GET|POST).*" (444|403|400)
+```ini
+# /etc/fail2ban/filter.d/nginx-h2-err.conf
+[Definition]
+failregex = ^<HOST>.*"PRI \* HTTP/2\.0".* 400
+            ^<HOST>.*SSL_do_handshake.*failed
+            ^<HOST>.*keepalive_timeout.*exhausted
+```
