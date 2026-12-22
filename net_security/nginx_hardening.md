@@ -1,18 +1,19 @@
-### Nginx H2 Security & Fail2ban
+### Nginx Security Hardening
+
 ```nginx
-server {
-    listen 443 ssl http2;
-    ssl_protocols TLSv1.3;
-    add_header Strict-Transport-Security "max-age=31536000" always;
-    add_header X-Frame-Options SAMEORIGIN;
-    add_header X-Content-Type-Options nosniff;
-    location / {
-        proxy_pass http://app_backend;
-    }
-}
+# /etc/nginx/conf.d/security.conf
+http2_max_field_size 16k;
+http2_max_header_size 32k;
+add_header Strict-Transport-Security "max-age=31536000; includeSubDomains; preload" always;
+add_header X-Frame-Options DENY;
+add_header X-Content-Type-Options nosniff;
+add_header Content-Security-Policy "default-src 'self';";
 ```
-**Fail2ban Filter:**
+
+### Fail2Ban Filter
+
 ```ini
+# /etc/fail2ban/filter.d/nginx-proxy.conf
 [Definition]
-failregex = ^<HOST> .* "(GET|POST).*" (401|403|444)
+failregex = ^<HOST> -.*"(GET|POST|HEAD).*" (444|403|400)
 ```
