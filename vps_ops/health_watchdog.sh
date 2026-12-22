@@ -1,18 +1,17 @@
 #!/bin/bash
-# Senior Architect VPS Watchdog: Port Monitoring & Log Cleanup
-CHECK_PORT=443
-LOG_RETAIN="500M"
+# VPS Health Watchdog: Cleanup logs and monitor local service port
+MONITOR_PORT=8080
+SERVICE_NAME="webapp"
 
-echo "[$(date)] Starting health check..."
+echo "[$(date)] Starting maintenance routines..."
 
-# Port Monitor: Restart service if port is unresponsive
-if ! ss -tuln | grep -q ":$CHECK_PORT "; then
-    echo "Port $CHECK_PORT unavailable. Restarting web stack..."
-    systemctl restart nginx
+# 1. Vacuum journald logs older than 2 days or over 100M
+journalctl --vacuum-time=2d --vacuum-size=100M
+
+# 2. Monitor port and restart service if down
+if ! ss -tulpn | grep -q ":$MONITOR_PORT "; then
+  echo "[$(date)] Port $MONITOR_PORT down. Restarting $SERVICE_NAME..."
+  systemctl restart "$SERVICE_NAME"
+else
+  echo "[$(date)] Service is healthy on port $MONITOR_PORT."
 fi
-
-# Disk Maintenance: Prune journald to prevent storage bloat
-echo "Vacuuming systemd-journald to $LOG_RETAIN..."
-journalctl --vacuum-size=$LOG_RETAIN
-
-echo "[$(date)] Health check and maintenance completed."
