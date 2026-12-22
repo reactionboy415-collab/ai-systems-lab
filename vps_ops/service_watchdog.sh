@@ -1,17 +1,18 @@
 #!/bin/bash
-# VPS Health Utility: Port monitor and journald maintenance
-CHECK_PORT=443
-MAX_LOG_SIZE="500M"
+# Minimal watchdog for VPS service health and log rotation
+MONITOR_PORT=8080
+TARGET_SERVICE="api-server"
+DISK_THRESHOLD=85
 
-# Check if the target port is actively listening
-if ! ss -tulpn | grep -q ":$CHECK_PORT "; then
-  echo "ERROR: Port $CHECK_PORT is down." >&2
-  exit 1
+# 1. Port Monitoring & Service Restart
+if ! ss -tuln | grep -q ":$MONITOR_PORT "; then
+  echo "[$(date)] Port $MONITOR_PORT down. Restarting $TARGET_SERVICE..."
+  systemctl restart "$TARGET_SERVICE"
 fi
 
-# Maintain system disk health by pruning journal logs
-journalctl --vacuum-size="$MAX_LOG_SIZE" --quiet
-
-# Output status for systemd log visibility
-echo "Health check passed: Port $CHECK_PORT active; logs vacuumed."
-exit 0
+# 2. Journald Cleanup on Disk Pressure
+DISK_USAGE=$(df / --output=pcent | tail -1 | tr -dc '0-9')
+if [ "$DISK_USAGE" -gt "$DISK_THRESHOLD" ]; then
+  echo "[$(date)] Disk usage at ${DISK_USAGE}%. Vacuuming logs..."
+  journalctl --vacuum-time=2d --vacuum-size=200M
+fi
