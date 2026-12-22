@@ -1,18 +1,17 @@
 import hmac, hashlib
-from typing import Any
 from fastapi import Request, HTTPException
 from fastapi.responses import JSONResponse
 
-def api_response(data: Any, code: int = 200):
-    return JSONResponse({"status": "ok", "payload": data}, status_code=code)
-
-async def validate_hmac(request: Request, secret: str):
-    sig = request.headers.get("X-Signature")
-    body = await request.body()
+def verify_hmac(body: bytes, signature: str, secret: str) -> bool:
+    """Securely validates incoming webhook signatures using HMAC-SHA256."""
     expected = hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
-    if not hmac.compare_digest(sig or "", expected):
-        raise HTTPException(status_code=403, detail="Invalid signature")
+    return hmac.compare_digest(expected, signature)
 
-class RateLimiter:
-    def __init__(self, rps: int): self.rps = rps
-    def check(self, key: str) -> bool: return True
+def wrap_json(payload: dict, code: int = 200) -> JSONResponse:
+    """Standardizes API response structure with success/fail envelopes."""
+    envelope = {"status": "ok" if code < 400 else "fail", "payload": payload}
+    return JSONResponse(status_code=code, content=envelope)
+
+async def get_client_id(request: Request) -> str:
+    """Extracts client host for distributed rate limiting keys."""
+    return request.client.host if request.client else "127.0.0.1"
