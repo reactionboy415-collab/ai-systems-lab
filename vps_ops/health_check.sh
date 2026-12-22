@@ -1,15 +1,17 @@
 #!/bin/bash
-# VPS Health: Monitor port 8080 and rotate journals
-PORT=8080
-SERVICE="web_app"
+# VPS Maintenance: Cleanup logs and verify services
+set -euo pipefail
 
-# 1. Vacuum journald logs older than 2 days to prevent disk bloat
+echo "--- Cleaning Journald logs > 2 days ---"
 journalctl --vacuum-time=2d
 
-# 2. Check if port is listening using socket statistics
-if ! ss -tunlp | grep -q ":$PORT "; then
-  echo "[$(date)] Port $PORT down. Restarting $SERVICE..."
-  systemctl restart "$SERVICE"
-else
-  echo "[$(date)] Port $PORT is active."
-fi
+echo "--- Checking critical ports ---"
+for port in 80 443; do
+    ss -tuln | grep -q ":$port " || echo "CRITICAL: Port $port unreachable"
+done
+
+echo "--- Systemd Watchdog ---"
+systemctl list-units --state=failed --no-legend | while read -r unit _; do
+    echo "Restarting failed unit: $unit"
+    systemctl restart "$unit"
+done
