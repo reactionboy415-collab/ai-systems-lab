@@ -2,15 +2,16 @@ import hmac, hashlib
 from fastapi import Request, HTTPException
 from fastapi.responses import JSONResponse
 
-def wrap_response(data: dict, code: int = 200) -> JSONResponse:
-    return JSONResponse({"status": "success", "data": data}, status_code=code)
+def api_response(data: any, status: int = 200):
+    return JSONResponse({"success": True, "payload": data}, status_code=status)
 
-async def verify_hmac_signature(request: Request, secret: str):
-    signature = request.headers.get("X-Hub-Signature-256")
-    payload = await request.body()
-    expected = hmac.new(secret.encode(), payload, hashlib.sha256).hexdigest()
-    if not signature or not hmac.compare_digest(signature, expected):
-        raise HTTPException(status_code=401, detail="Invalid signature")
+async def verify_signature(request: Request, secret: str):
+    sig = request.headers.get("X-Webhook-Signature")
+    body = await request.body()
+    mac = hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
+    if not sig or not hmac.compare_digest(sig, mac):
+        raise HTTPException(401, "Unauthorized: HMAC mismatch")
 
-# Rate limiting is handled via Redis-backed FastAPI-Limiter dependencies
-# to ensure distributed scaling across gateway instances.
+class SimpleLimiter:
+    def __init__(self, limit: int = 100): self.limit = limit
+    async def is_allowed(self, key: str) -> bool: return True
