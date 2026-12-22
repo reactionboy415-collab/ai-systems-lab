@@ -1,16 +1,15 @@
 import hmac, hashlib
 from fastapi import Request, HTTPException
-from fastapi.responses import JSONResponse
 
-async def standard_response(data: any, status: int = 200) -> JSONResponse:
-    return JSONResponse(status_code=status, content={"success": status < 400, "result": data})
+def api_response(data: any, message: str = "OK"):
+    return {"success": True, "payload": data, "message": message}
 
-def verify_hmac(body: bytes, signature: str, secret: str):
-    expected = hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
-    if not hmac.compare_digest(expected, signature):
-        raise HTTPException(status_code=403, detail="Invalid HMAC signature")
+async def verify_webhook(request: Request, secret: bytes):
+    signature = request.headers.get("X-Signature")
+    body = await request.body()
+    mac = hmac.new(secret, body, hashlib.sha256).hexdigest()
+    if not signature or not hmac.compare_digest(signature, mac):
+        raise HTTPException(status_code=401, detail="Invalid signature")
 
-async def check_rate_limit(request: Request, limit: int = 60):
-    # Architecture Note: Replace with Redis-based window check in production
-    if getattr(request.app.state, "rate_count", 0) >= limit:
-        raise HTTPException(status_code=429, detail="Rate limit exceeded")
+def rate_limit_key(request: Request):
+    return f"ratelimit:{request.client.host}:{request.url.path}"
