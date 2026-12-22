@@ -1,17 +1,17 @@
 #!/bin/bash
-# VPS Maintenance: Rotates journald logs and monitors critical port status
-set -euo pipefail
+# VPS Maintenance: Monitor port and prune system logs
+CHECK_PORT=${1:-8080}
+TARGET_SERVICE="web-app"
 
-echo "[$(date)] Starting maintenance..."
-journalctl --vacuum-time=2d
-
-TARGET_PORT=80
-SERVICE_NAME="nginx"
-
-if ss -tuln | grep -q ":$TARGET_PORT "; then
-  echo "OK: Port $TARGET_PORT is active."
-else
-  echo "ALERT: Port $TARGET_PORT is down. Attempting restart of $SERVICE_NAME..."
-  systemctl restart "$SERVICE_NAME" || echo "ERROR: Failed to restart service."
+echo "[$(date)] Starting health check on port $CHECK_PORT..."
+if ! ss -tulpn | grep -q ":$CHECK_PORT "; then
+    echo "Port $CHECK_PORT inactive. Restarting $TARGET_SERVICE..."
+    systemctl restart "$TARGET_SERVICE"
+    logger -t vps-watchdog "Restarted $TARGET_SERVICE due to port failure."
 fi
-echo "[$(date)] Task completed."
+
+echo "Cleaning systemd journal (retaining 500M)..."
+journalctl --vacuum-size=500M
+
+echo "Current disk status:"
+df -h / | awk 'NR==2 {print $5 " used on root partition"}'
