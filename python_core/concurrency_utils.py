@@ -1,19 +1,19 @@
-import asyncio
-from functools import wraps
+import asyncio, functools
+from typing import AsyncGenerator, Iterable, Any
 
-def with_retry(attempts=3):
+def async_retry(retries: int = 3):
     def decorator(f):
-        @wraps(f)
+        @functools.wraps(f)
         async def wrapper(*args, **kwargs):
-            for i in range(attempts):
+            for i in range(retries):
                 try: return await f(*args, **kwargs)
-                except Exception:
-                    if i == attempts - 1: raise
+                except Exception: 
+                    if i == retries - 1: raise
         return wrapper
     return decorator
 
-async def throttled_map(func, items, limit=5):
+async def safe_stream(data: Iterable[Any], limit: int) -> AsyncGenerator:
     sem = asyncio.Semaphore(limit)
-    async def worker(item):
-        async with sem: return await func(item)
-    return await asyncio.gather(*(worker(i) for i in items))
+    for item in data:
+        async with sem:
+            yield item
