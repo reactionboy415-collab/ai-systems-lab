@@ -54,3 +54,4 @@
 - `2026-12-23 00:46:18 IST` **[distributed_sys]** — Logged architecture note on *Exponential backoff with jitter, idempotency keys, and worker queues*
 - `2026-12-23 01:30:37 IST` **[media_pipeline]** — Logged architecture note on *FFmpeg subprocess wrappers, audio loudnorm filters, and frame batching*
 - `2026-12-23 02:28:21 IST` **[python_core]** — Logged architecture note on *Python async semaphore patterns, retry decorators, and memory-safe generators*
+- `2026-12-23 03:45:17 IST` **[vps_ops]** — Logged architecture note on *Linux VPS systemd watchdog scripts, journald cleanup, and port monitoring*
