@@ -1,18 +1,20 @@
 import subprocess
 
-def process_audio_batch(input_path, frame_size=1024):
-    # FFmpeg command for EBU R128 loudness normalization via stdout
+def stream_normalized_audio(input_uri: str, chunk_size: int = 8192):
+    """Wraps FFmpeg loudnorm filter to stream batched audio frames."""
     cmd = [
-        'ffmpeg', '-i', input_path, '-vn',
+        'ffmpeg', '-i', input_uri,
         '-af', 'loudnorm=I=-16:TP=-1.5:LRA=11',
-        '-f', 's16le', '-acodec', 'pcm_s16le', '-'
+        '-f', 's16le', '-ac', '1', '-ar', '16000', '-'
     ]
-    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, bufsize=10**6)
-
-    def frame_generator(batch_size):
-        while chunk := proc.stdout.read(batch_size * 2):
-            yield chunk
-        proc.stdout.close()
-        proc.wait()
-
-    return frame_generator(frame_size)
+    process = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    
+    try:
+        while True:
+            batch = process.stdout.read(chunk_size)
+            if not batch:
+                break
+            yield batch
+    finally:
+        process.kill()
+        process.wait()
