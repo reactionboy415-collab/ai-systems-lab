@@ -1,18 +1,17 @@
-import sqlite3, json, os
+import sqlite3, collections
 
-class Engine:
-    def __init__(self, path):
-        self.db = sqlite3.connect(path, isolation_level=None)
-        self.db.executescript("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;")
+class StorageCore:
+    def __init__(self, dsn: str, capacity: int = 1024):
+        self.conn = sqlite3.connect(dsn, isolation_level=None)
+        self.conn.execute("PRAGMA journal_mode=WAL;")
+        self.conn.execute("PRAGMA synchronous=NORMAL;")
+        self.conn.execute("CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT)")
+        self.cache = collections.OrderedDict()
+        self.capacity = capacity
 
-    def atomic_json_save(self, path, data):
-        tmp = f"{path}.tmp"
-        with open(tmp, 'w') as f:
-            json.dump(data, f)
-        os.replace(tmp, path)
-
-    def cache_set(self, cache, key, val, limit=500):
-        if len(cache) >= limit:
-            cache.pop(next(iter(cache)))
-        cache[key] = val
-        self.atomic_json_save(f"data/{key}.json", val)
+    def commit(self, key: str, data: str):
+        if key in self.cache: self.cache.move_to_end(key)
+        self.cache[key] = data
+        if len(self.cache) > self.capacity:
+            self.cache.popitem(last=False)
+        self.conn.execute("INSERT OR REPLACE INTO kv (k, v) VALUES (?, ?)", (key, data))
