@@ -1,17 +1,18 @@
 #!/bin/bash
-# VPS Maintenance: Port monitoring & Journald cleanup
-PORT=8080
-SERVICE="app-service"
+set -euo pipefail
 
-# 1. Journald Cleanup: Keep only last 2 days of logs to save space
-echo "Cleaning up system logs..."
-journalctl --vacuum-time=2d
+WATCH_PORT=80
+UNIT_NAME="nginx"
 
-# 2. Port Monitoring: Restart service if port is not listening
-if ! ss -tuln | grep -q ":$PORT "; then
-    echo "[$(date)] Error: Port $PORT down. Restarting $SERVICE..." >&2
-    systemctl restart "$SERVICE"
-    logger "watchdog: restarted $SERVICE due to port failure"
-else
-    echo "[$(date)] Health check passed: $SERVICE active on $PORT"
+# Check port status and restart service if missing
+if ! ss -tuln | grep -q ":$WATCH_PORT "; then
+    systemctl restart "$UNIT_NAME"
+    echo "[$(date)] Port $WATCH_PORT unreachable; $UNIT_NAME restarted."
 fi
+
+# Maintain journald storage limit
+journalctl --vacuum-time=7d --quiet
+
+# Output health summary
+uptime -p
+echo "Check finished at $(date +'%Y-%m-%d %H:%M')"
