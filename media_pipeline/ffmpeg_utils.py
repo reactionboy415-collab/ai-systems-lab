@@ -1,16 +1,19 @@
 import subprocess
-from typing import List, Generator
 
-class FFmpegWrapper:
-    def __init__(self, binary: str = "ffmpeg"):
-        self.binary = binary
+def apply_loudnorm(input_path, output_path):
+    """Run EBU R128 normalization via FFmpeg subprocess."""
+    cmd = [
+        "ffmpeg", "-i", input_path,
+        "-af", "loudnorm=I=-16:TP=-1.5:LRA=11",
+        "-f", "wav", output_path, "-y"
+    ]
+    return subprocess.run(cmd, check=True, capture_output=True)
 
-    def normalize_audio(self, src: str, dst: str) -> None:
-        """Run EBU R128 normalization filter via FFmpeg subprocess."""
-        args = [self.binary, "-i", src, "-af", "loudnorm", "-y", dst]
-        subprocess.run(args, check=True, capture_output=True)
-
-    def chunk_frames(self, frames: List[bytes], size: int) -> Generator:
-        """Yield fixed-size batches from raw frame sequence for ingestion."""
-        for i in range(0, len(frames), size):
-            yield frames[i : i + size]
+def batch_frames(frame_iter, batch_size=10):
+    """Group raw frames into batches for vectorized processing."""
+    batch = []
+    for frame in frame_iter:
+        batch.append(frame)
+        if len(batch) == batch_size:
+            yield batch
+            batch = []
