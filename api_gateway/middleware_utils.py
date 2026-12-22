@@ -1,16 +1,18 @@
-import hmac, hashlib
-from fastapi import HTTPException
-from fastapi.responses import JSONResponse
+import hmac, hashlib, time
+from fastapi import Request, HTTPException, Header
 
-def verify_signature(body: bytes, secret: str, signature: str):
-    """Validate incoming webhook HMAC signatures using constant-time comparison."""
-    mac = hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
-    if not hmac.compare_digest(mac, signature):
-        raise HTTPException(status_code=401, detail="Invalid signature")
+def api_response(data: dict, status: str = "ok"):
+    return {"status": status, "data": data, "ts": int(time.time())}
 
-def api_response(data: dict, status_code: int = 200):
-    """Standardized success response wrapper for all gateway endpoints."""
-    return JSONResponse(
-        status_code=status_code,
-        content={"status": "success", "payload": data}
-    )
+async def check_hmac(request: Request, secret: str, sig: str = Header(...)):
+    body = await request.body()
+    valid = hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(valid, sig):
+        raise HTTPException(401, "Invalid Signature")
+
+class SimpleLimiter:
+    def __init__(self):
+        self.hits = {}
+    def is_blocked(self, ip: str, limit: int = 100):
+        self.hits[ip] = self.hits.get(ip, 0) + 1
+        return self.hits[ip] > limit
