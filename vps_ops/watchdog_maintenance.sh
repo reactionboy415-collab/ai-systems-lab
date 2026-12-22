@@ -1,18 +1,18 @@
 #!/bin/bash
-PORT=80
-SERVICE_NAME="nginx"
-RETENTION_DAYS="3d"
+# Senior Architect VPS Maintenance Script
+CHECK_PORT=443
+SERVICE_UNIT="nginx"
 
-# Port Monitoring: Restart service if TCP check fails
-if ! nc -z localhost $PORT; then
-  echo "[$(date)] Port $PORT down, restarting $SERVICE_NAME..."
-  systemctl restart $SERVICE_NAME
+# 1. Port Monitoring & Service Recovery
+if ! ss -tuln | grep -q ":$CHECK_PORT "; then
+    echo "[$(date)] Port $CHECK_PORT down. Restarting $SERVICE_UNIT..."
+    systemctl restart "$SERVICE_UNIT"
 fi
 
-# Journald Cleanup: Prune logs older than retention period
-echo "[$(date)] Vacuuming logs older than $RETENTION_DAYS..."
-journalctl --vacuum-time="$RETENTION_DAYS" --quiet
+# 2. Journald Cleanup (Preserve 100MB max)
+journalctl --vacuum-size=100M
 
-# Final Status Verification
-CURRENT_STATE=$(systemctl is-active "$SERVICE_NAME")
-echo "Health Check Complete: $SERVICE_NAME is $CURRENT_STATE."
+# 3. Health Verification
+if systemctl is-active --quiet "$SERVICE_UNIT"; then
+    echo "Maintenance complete: $SERVICE_UNIT is healthy."
+fi
