@@ -1,19 +1,17 @@
-### Nginx Security Hardening
+# Nginx H2 Hardening & Fail2ban
 
 ```nginx
 # /etc/nginx/conf.d/security.conf
-http2_max_field_size 16k;
-http2_max_header_size 32k;
-add_header Strict-Transport-Security "max-age=31536000; includeSubDomains; preload" always;
+http2 on;
+ssl_protocols TLSv1.2 TLSv1.3;
+add_header Strict-Transport-Security "max-age=63072000; preload" always;
 add_header X-Frame-Options DENY;
 add_header X-Content-Type-Options nosniff;
-add_header Content-Security-Policy "default-src 'self';";
-```
+add_header Referrer-Policy "no-referrer-when-downgrade" always;
 
-### Fail2Ban Filter
-
-```ini
-# /etc/fail2ban/filter.d/nginx-proxy.conf
+# fail2ban filter definition
 [Definition]
-failregex = ^<HOST> -.*"(GET|POST|HEAD).*" (444|403|400)
+failregex = ^<HOST> -.*"(GET|POST).*" (403|404|444)
+ignoreregex =
+# Usage: fail2ban-client reload
 ```
