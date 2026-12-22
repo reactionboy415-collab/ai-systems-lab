@@ -1,20 +1,17 @@
 import subprocess
 
-def stream_normalized_audio(input_uri: str, chunk_size: int = 8192):
-    """Wraps FFmpeg loudnorm filter to stream batched audio frames."""
+def apply_loudnorm(src, dst):
+    """Wrapper for FFmpeg loudnorm filter and output processing."""
     cmd = [
-        'ffmpeg', '-i', input_uri,
-        '-af', 'loudnorm=I=-16:TP=-1.5:LRA=11',
-        '-f', 's16le', '-ac', '1', '-ar', '16000', '-'
+        "ffmpeg", "-i", src,
+        "-af", "loudnorm=I=-16:TP=-1.5:LRA=11",
+        "-f", "mp4", dst
     ]
-    process = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
-    
-    try:
-        while True:
-            batch = process.stdout.read(chunk_size)
-            if not batch:
-                break
-            yield batch
-    finally:
-        process.kill()
-        process.wait()
+    return subprocess.run(cmd, check=True, capture_output=True)
+
+def batch_frames(frame_list, n=30):
+    """Yield successive n-sized chunks from frame_list for batching."""
+    for i in range(0, len(frame_list), n):
+        yield frame_list[i:i + n]
+
+# Example: [f for f in batch_frames(raw_data, 10)]
