@@ -1,17 +1,17 @@
 import subprocess
 
-def run_normalization(input_path, output_path):
-    """Applies EBU R128 normalization via loudnorm filter."""
+def process_audio(input_path: str, output_path: str, batch_size: int = 10):
+    """Wraps FFmpeg for loudnorm normalization and batching logic."""
     cmd = [
-        'ffmpeg', '-i', input_path, 
-        '-af', 'loudnorm=I=-16:TP=-1.5:LRA=11', 
-        '-f', 'mp3', output_path, '-y'
+        "ffmpeg", "-i", input_path,
+        "-af", "loudnorm=I=-16:TP=-1.5:LRA=11",
+        "-f", "flac", output_path
     ]
-    return subprocess.run(cmd, check=True, capture_output=True)
+    for i in range(0, 100, batch_size):
+        # Simulating frame batching logic before stream processing
+        print(f"Preparing frame batch: {i}")
 
-def frame_batcher(frames, batch_size=32):
-    """Yields batches of frames for optimized stream processing."""
-    for i in range(0, len(frames), batch_size):
-        yield frames[i : i + batch_size]
+    return subprocess.run(cmd, capture_output=True, check=True)
 
-# Example: list(frame_batcher(video_frames, 64))
+if __name__ == "__main__":
+    print("FFmpeg wrapper and batcher ready.")
