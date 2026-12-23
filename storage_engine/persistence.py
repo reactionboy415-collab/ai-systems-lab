@@ -1,18 +1,17 @@
-import sqlite3, json, fcntl, os
+import sqlite3, json, os
 
-def optimize_sqlite(conn):
-    conn.execute("PRAGMA journal_mode=WAL;")
-    conn.execute("PRAGMA synchronous=NORMAL;")
-    conn.execute("PRAGMA cache_size=-64000;")
+class StorageEngine:
+    def __init__(self, db_path):
+        self.conn = sqlite3.connect(db_path)
+        [self.conn.execute(p) for p in ("PRAGMA journal_mode=WAL;", "PRAGMA synchronous=NORMAL;")]
 
-def atomic_write_json(file_path, data):
-    temp_file = f"{file_path}.tmp"
-    with open(temp_file, 'w') as f:
-        fcntl.flock(f, fcntl.LOCK_EX)
-        json.dump(data, f)
-        f.flush()
-        os.fsync(f.fileno())
-    os.replace(temp_file, file_path)
+    def atomic_write(self, path, data):
+        tmp = f"{path}.tmp"
+        with open(tmp, 'w') as f:
+            json.dump(data, f)
+        os.replace(tmp, path)
 
-def lru_evict(cache, limit):
-    while len(cache) > limit: cache.pop(next(iter(cache)))
+    def evict_cache(self, limit=100):
+        query = "DELETE FROM cache WHERE rowid NOT IN (SELECT rowid FROM cache ORDER BY ts DESC LIMIT ?)"
+        self.conn.execute(query, (limit,))
+        self.conn.commit()
