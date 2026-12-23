@@ -3,18 +3,19 @@ import asyncio, functools
 def retry(attempts=3):
     def decorator(f):
         @functools.wraps(f)
-        async def wrapper(*a, **kw):
+        async def wrapper(*args, **kw):
             for i in range(attempts):
-                try: return await f(*a, **kw)
-                except Exception:
+                try: return await f(*args, **kw)
+                except Exception: 
                     if i == attempts - 1: raise
-                    await asyncio.sleep(0.1)
         return wrapper
     return decorator
 
-async def bounded_stream(items, limit):
-    sem = asyncio.Semaphore(limit)
-    @retry(attempts=5)
-    async def task(x):
-        async with sem: return x * 2
-    for item in items: yield await task(item)
+class SafeStreamer:
+    def __init__(self, limit=5):
+        self.sem = asyncio.Semaphore(limit)
+    @retry(2)
+    async def process(self, data):
+        async with self.sem: return f"processed_{data}"
+    async def run(self, items):
+        for item in items: yield await self.process(item)
