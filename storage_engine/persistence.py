@@ -1,16 +1,17 @@
-import sqlite3, fcntl, json, os
-def configure_db(path):
-    db = sqlite3.connect(path)
-    db.execute("PRAGMA journal_mode=WAL;")
-    db.execute("PRAGMA synchronous=NORMAL;")
-    return db
-def atomic_write(path, data):
-    with open(path, "w+") as f:
-        fcntl.flock(f, fcntl.LOCK_EX)
-        tmp = f"{path}.tmp"
-        with open(tmp, "w") as tf:
-            json.dump(data, tf)
-        os.replace(tmp, path)
-def evict_lru(cache, limit=100):
-    while len(cache) > limit:
-        cache.pop(next(iter(cache)))
+import sqlite3, os, json, tempfile
+
+class Engine:
+    def __init__(self, db_path):
+        self.db = sqlite3.connect(db_path)
+        self.db.execute("PRAGMA journal_mode=WAL;")
+        self.db.execute("PRAGMA synchronous=NORMAL;")
+
+    def save_atomic(self, path, payload):
+        with tempfile.NamedTemporaryFile('w', dir=os.path.dirname(path), delete=False) as f:
+            json.dump(payload, f)
+            tmp_path = f.name
+        os.replace(tmp_path, path)
+
+    def prune(self, limit):
+        self.db.execute("DELETE FROM cache WHERE id NOT IN (SELECT id FROM cache ORDER BY ts DESC LIMIT ?)", (limit,))
+        self.db.commit()
