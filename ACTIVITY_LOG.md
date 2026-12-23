@@ -58,3 +58,4 @@
 - `2026-12-23 04:36:59 IST` **[net_security]** — Logged architecture note on *Nginx HTTP/2 reverse proxy hardening, TLS headers, and fail2ban rules*
 - `2026-12-24 00:10:03 IST` **[storage_engine]** — Logged architecture note on *Atomic flat-file JSON locking, SQLite WAL tuning, and cache eviction*
 - `2026-12-24 00:38:33 IST` **[distributed_sys]** — Logged architecture note on *Exponential backoff with jitter, idempotency keys, and worker queues*
+- `2026-12-24 01:55:17 IST` **[vps_ops]** — Logged architecture note on *Linux VPS systemd watchdog scripts, journald cleanup, and port monitoring*
