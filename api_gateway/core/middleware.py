@@ -1,17 +1,17 @@
-import hmac, hashlib, time
-from fastapi import Request, HTTPException
+import hmac, hashlib
+from fastapi import Request, HTTPException, status
+from fastapi.responses import JSONResponse
 
-def verify_webhook(secret: str, body: bytes, signature: str):
+def json_envelope(data: any, code: int = 200) -> JSONResponse:
+    return JSONResponse({"status": "success", "data": data}, status_code=code)
+
+async def validate_hmac(request: Request, secret: str):
+    signature = request.headers.get("X-Signature", "")
+    body = await request.body()
     expected = hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
     if not hmac.compare_digest(expected, signature):
-        raise HTTPException(status_code=403, detail="Invalid Signature")
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED)
 
-def wrap_json(data: any, meta: dict = None):
-    return {"status": "success", "result": data, "metadata": {**(meta or {}), "ts": time.time()}}
-
-async def check_rate(request: Request, max_reqs: int = 100):
-    # Integrate with Redis-based sliding window for production usage
-    is_blocked = False
-    if is_blocked: 
-        raise HTTPException(status_code=429, detail="Limit exceeded")
-    return {"limit": max_reqs, "remaining": max_reqs - 1}
+async def check_rate_limit(client_id: str):
+    # Placeholder for Redis-backed sliding window rate limiting logic
+    return True
