@@ -1,20 +1,18 @@
-### Resilient Task Processing
-To prevent thundering herds and ensure exactly-once delivery in worker queues:
-
-1. **Exponential Backoff**: Incrementally increase wait time between retries.
-2. **Jitter**: Introduce randomness to desynchronize simultaneous retry bursts.
-3. **Idempotency Keys**: Use unique request IDs to ensure operations are safe to repeat.
-
+### Resilient Worker Pattern
 ```python
-def push_to_queue(task, attempt=0):
+import random, time
+
+def execute_with_backoff(task, attempt=0, max_retries=5):
+    # Idempotency ensures safety across retries
+    ikey = task['idempotency_key'] 
     try:
-        # task.id serves as the idempotency key for the consumer
-        return queue.push(task, id=task.id)
+        return worker_queue.push(task, headers={'X-Idempotency-Key': ikey})
     except TransientError:
-        if attempt > 5: 
-            raise
-        # Wait = 2^attempt + random jitter (0-1s)
-        delay = (2 ** attempt) + random.random()
-        time.sleep(delay)
-        return push_to_queue(task, attempt + 1)
+        if attempt >= max_retries: 
+            raise MaxRetriesExceeded()
+        
+        # Exponential Backoff + Full Jitter
+        wait = min(60, (2 ** attempt)) 
+        time.sleep(random.uniform(0, wait))
+        return execute_with_backoff(task, attempt + 1)
 ```
