@@ -1,18 +1,17 @@
 import subprocess
 
-def run_loudnorm_pipeline(input_file: str, output_pattern: str, batch_size: int = 50):
-    """Executes R128 normalization and extracts batched frames via FFmpeg."""
+def run_normalization(input_path, output_path):
+    """Applies EBU R128 normalization via loudnorm filter."""
     cmd = [
-        "ffmpeg", "-y", "-i", input_file,
-        "-af", "loudnorm=I=-24:LRA=7:TP=-2.0",
-        "-vf", f"select='not(mod(n,{batch_size}))'",
-        "-vsync", "vfr", output_pattern
+        'ffmpeg', '-i', input_path, 
+        '-af', 'loudnorm=I=-16:TP=-1.5:LRA=11', 
+        '-f', 'mp3', output_path, '-y'
     ]
-    process = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-    _, stderr = process.communicate()
-    if process.returncode != 0:
-        raise RuntimeError(f"FFmpeg failed: {stderr.decode()}")
-    return True
+    return subprocess.run(cmd, check=True, capture_output=True)
 
-if __name__ == "__main__":
-    run_loudnorm_pipeline("input.mkv", "frames/out_%04d.jpg")
+def frame_batcher(frames, batch_size=32):
+    """Yields batches of frames for optimized stream processing."""
+    for i in range(0, len(frames), batch_size):
+        yield frames[i : i + batch_size]
+
+# Example: list(frame_batcher(video_frames, 64))
