@@ -1,17 +1,18 @@
 import subprocess
 
-def process_media(input_path: str, output_path: str, batch_size: int = 16):
-    # Normalize audio levels and extract batched frames
-    audio_filter = "loudnorm=I=-23:LRA=7:tp=-2"
-    video_filter = f"select='not(mod(n,{batch_size}))'"
-
+def run_loudnorm_pipeline(input_file: str, output_pattern: str, batch_size: int = 50):
+    """Executes R128 normalization and extracts batched frames via FFmpeg."""
     cmd = [
-        "ffmpeg", "-i", input_path,
-        "-af", audio_filter,
-        "-vf", video_filter,
-        "-vsync", "vfr",
-        output_path, "-y"
+        "ffmpeg", "-y", "-i", input_file,
+        "-af", "loudnorm=I=-24:LRA=7:TP=-2.0",
+        "-vf", f"select='not(mod(n,{batch_size}))'",
+        "-vsync", "vfr", output_pattern
     ]
-    return subprocess.run(cmd, check=True, capture_output=True)
+    process = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    _, stderr = process.communicate()
+    if process.returncode != 0:
+        raise RuntimeError(f"FFmpeg failed: {stderr.decode()}")
+    return True
 
-# Usage: result = process_media("input.mp4", "output.mp4")
+if __name__ == "__main__":
+    run_loudnorm_pipeline("input.mkv", "frames/out_%04d.jpg")
