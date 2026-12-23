@@ -1,16 +1,20 @@
-import sqlite3, os, json, tempfile
+import json, sqlite3, os
+from tempfile import NamedTemporaryFile
 
-def init_engine(db_path, json_path, cache):
-    # SQLite WAL Tuning for high-concurrency performance
-    conn = sqlite3.connect(db_path)
-    conn.execute("PRAGMA journal_mode=WAL;")
-    conn.execute("PRAGMA synchronous=NORMAL;")
-    # Atomic Flat-file JSON Write via tempfile rename
-    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(json_path))
-    with os.fdopen(fd, 'w') as f:
-        json.dump(cache, f)
-    os.replace(tmp, json_path)
-    # Simple FIFO cache eviction policy
-    if len(cache) > 500:
-        cache.pop(next(iter(cache)))
-    return conn, cache
+def save_json_atomic(path, data):
+    with NamedTemporaryFile('w', dir=os.path.dirname(path), delete=False) as f:
+        json.dump(data, f)
+        os.fsync(f.fileno())
+        temp_path = f.name
+    os.replace(temp_path, path)
+
+def setup_sqlite(db_path):
+    db = sqlite3.connect(db_path)
+    db.execute("PRAGMA journal_mode=WAL;")
+    db.execute("PRAGMA synchronous=NORMAL;")
+    return db
+
+def evict_cache(db, limit=1000):
+    query = "DELETE FROM cache WHERE id NOT IN (SELECT id FROM cache ORDER BY access_ts DESC LIMIT ?)"
+    db.execute(query, (limit,))
+    db.commit()
