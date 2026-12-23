@@ -1,15 +1,16 @@
 import hmac, hashlib
-from fastapi import Request, HTTPException
+from fastapi import Request
+from fastapi.responses import JSONResponse
 
-def api_response(data: any, message: str = "OK"):
-    return {"success": True, "payload": data, "message": message}
+def verify_hmac(body: bytes, secret: str, signature: str) -> bool:
+    mac = hmac.new(secret.encode(), body, hashlib.sha256)
+    return hmac.compare_digest(mac.hexdigest(), signature)
 
-async def verify_webhook(request: Request, secret: bytes):
-    signature = request.headers.get("X-Signature")
-    body = await request.body()
-    mac = hmac.new(secret, body, hashlib.sha256).hexdigest()
-    if not signature or not hmac.compare_digest(signature, mac):
-        raise HTTPException(status_code=401, detail="Invalid signature")
+def api_response(payload: dict, status: int = 200) -> JSONResponse:
+    return JSONResponse(
+        status_code=status,
+        content={"success": status < 400, "data": payload}
+    )
 
-def rate_limit_key(request: Request):
-    return f"ratelimit:{request.client.host}:{request.url.path}"
+def get_rate_limit_key(request: Request) -> str:
+    return f"limit:{request.client.host}:{request.url.path}"
