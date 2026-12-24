@@ -1,18 +1,15 @@
-import subprocess, itertools
+import subprocess
 
-def run_pipeline(input_file: str, batch_size: int = 30):
-    # FFmpeg command for integrated loudnorm pass
+def process_audio_batch(input_path: str, output_path: str, frames: list):
+    """Wraps FFmpeg for loudnorm filtering and frame-based batching."""
+    filter_cmd = "loudnorm=I=-16:TP=-1.5:LRA=11"
     cmd = [
-        "ffmpeg", "-i", input_file, 
-        "-af", "loudnorm=I=-16:TP=-1.5:LRA=11", 
-        "-f", "f32le", "pipe:1"
+        "ffmpeg", "-y", "-i", input_path,
+        "-af", filter_cmd,
+        "-f", "mp3", output_path
     ]
-    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
-
-    def get_batches(stream):
-        while True:
-            chunk = list(itertools.islice(stream, batch_size))
-            if not chunk: break
-            yield chunk
-
-    return proc, get_batches(proc.stdout)
+    # Batch processing logic: trigger only when threshold met
+    if len(frames) >= 10:
+        proc = subprocess.run(cmd, capture_output=True, check=True)
+        return proc.returncode
+    return None
