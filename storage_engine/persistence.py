@@ -1,18 +1,17 @@
-import sqlite3, json, fcntl, time
+import sqlite3, fcntl, json, os
 
-def init_storage(db_path):
-    conn = sqlite3.connect(db_path)
-    conn.executescript("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;")
-    return conn
+class StorageEngine:
+    def __init__(self, db_path):
+        self.db = sqlite3.connect(db_path)
+        self.db.execute("PRAGMA journal_mode=WAL;")
+        self.db.execute("PRAGMA synchronous=NORMAL;")
 
-def atomic_json_save(path, data):
-    with open(path, "w") as f:
-        fcntl.flock(f, fcntl.LOCK_EX)
-        json.dump(data, f)
-        f.flush()
-        fcntl.flock(f, fcntl.LOCK_UN)
+    def atomic_save(self, path, data):
+        with open(path, "w") as f:
+            fcntl.flock(f, fcntl.LOCK_EX)
+            json.dump(data, f)
+            os.fsync(f.fileno())
 
-def apply_eviction(cache, ttl):
-    now = time.time()
-    expired = [k for k, v in cache.items() if now - v['ts'] > ttl]
-    for k in expired: del cache[k]
+    def evict_fifo(self, cache, max_size):
+        while len(cache) > max_size:
+            cache.pop(next(iter(cache)))
