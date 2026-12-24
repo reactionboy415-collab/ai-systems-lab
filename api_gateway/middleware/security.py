@@ -1,19 +1,18 @@
-import hmac, hashlib, time
+import hmac, hashlib
 from fastapi import HTTPException
+from typing import Any, Dict
 
-def validate_hmac(payload: bytes, secret: str, signature: str):
-    mac = hmac.new(secret.encode(), payload, hashlib.sha256).hexdigest()
-    if not hmac.compare_digest(mac, signature):
-        raise HTTPException(status_code=401, detail="Invalid signature")
+def verify_webhook_hmac(secret: str, body: bytes, signature: str):
+    """Validates HMAC-SHA256 signatures for incoming webhooks."""
+    expected = hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(expected, signature):
+        raise HTTPException(status_code=401, detail="Unauthorized signature")
 
-def wrap_response(data: dict, meta: dict = None) -> dict:
-    return {"status": "success", "timestamp": int(time.time()), "data": data, "meta": meta or {}}
+def json_envelope(data: Any, rate_limit: Dict = None) -> Dict:
+    """Wraps payload in a consistent JSON structure with metadata."""
+    return {"status": "ok", "data": data, "limits": rate_limit or {}}
 
-class SimpleLimiter:
-    def __init__(self, threshold: int = 100):
-        self.counts = {}
-        self.threshold = threshold
-
-    def is_blocked(self, key: str) -> bool:
-        self.counts[key] = self.counts.get(key, 0) + 1
-        return self.counts[key] > self.threshold
+# Integration Note:
+# 1. Use verify_webhook_hmac as a FastAPI Dependency.
+# 2. Return json_envelope in route handlers for uniform schema.
+# 3. Rate limiting headers should be passed into the envelope meta.
