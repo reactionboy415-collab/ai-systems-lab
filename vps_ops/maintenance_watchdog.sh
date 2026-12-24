@@ -1,19 +1,15 @@
 #!/bin/bash
-# VPS Maintenance: Port monitoring and log cleanup
-PORT=8080
-SERVICE="backend"
+PORT=8080; SVC="app-server"; MAX_LOG="500M"
 
-# Monitor service by port and restart if down
+# Health Check: Restart service if port is inactive
 if ! ss -ltn | grep -q ":$PORT "; then
-  echo "[$(date)] Port $PORT inactive. Restarting $SERVICE..."
-  systemctl restart "$SERVICE"
+  echo "[$(date)] $SVC down on $PORT. Restarting..."
+  systemctl restart "$SVC"
 fi
 
-# Manage log growth by vacuuming old entries
-echo "Cleaning up system logs..."
-journalctl --vacuum-time=2d
-
-# Output current health status
-uptime -p
-systemctl is-active "$SERVICE"
-df -h / | awk 'NR==2 {print "Disk Usage: " $5}'
+# Storage Check: Vacuum journald logs if exceeding threshold
+USAGE=$(journalctl --disk-usage | awk '{print $7}' | sed 's/[^0-9]//g')
+if [ "${USAGE:-0}" -ge 500 ]; then
+  echo "[$(date)] Vacuuming logs to $MAX_LOG..."
+  journalctl --vacuum-size="$MAX_LOG"
+fi
