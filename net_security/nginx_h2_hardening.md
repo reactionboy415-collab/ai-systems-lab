@@ -1,16 +1,15 @@
-### Nginx Hardening
+### Nginx & Fail2ban Hardening
 ```nginx
-# /etc/nginx/conf.d/security.conf
-http2_max_concurrent_streams 128;
-http2_body_preread_size 64k;
-add_header Strict-Transport-Security "max-age=31536000" always;
-add_header X-Frame-Options DENY;
-add_header X-Content-Type-Options nosniff;
-```
-```ini
-# /etc/fail2ban/filter.d/nginx-h2-dos.conf
+# SSL/HTTP2 Hardening
+http2 on;
+ssl_protocols TLSv1.2 TLSv1.3;
+ssl_prefer_server_ciphers off;
+add_header Strict-Transport-Security "max-age=63072000" always;
+add_header X-Frame-Options "SAMEORIGIN";
+add_header X-Content-Type-Options "nosniff";
+
+# Fail2ban Filter (filter.d/nginx-proxy.conf)
 [Definition]
-failregex = ^<HOST>.*"HTTP/2.0" (400|444)
-            ^<HOST>.*"PRI \* HTTP/2.0"
+failregex = ^<HOST> -.*"(GET|POST).*" (401|403|444)
 ignoreregex =
 ```
