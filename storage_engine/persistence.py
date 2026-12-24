@@ -1,18 +1,18 @@
-import sqlite3, os, json
+import sqlite3, json, fcntl, time
 
-class DataEngine:
-    def __init__(self, db_path="data.db"):
-        self.db = sqlite3.connect(db_path)
-        self.db.execute("PRAGMA journal_mode=WAL;")
-        self.db.execute("PRAGMA synchronous=NORMAL;")
-        self.cache = {}
+def init_storage(db_path):
+    conn = sqlite3.connect(db_path)
+    conn.executescript("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;")
+    return conn
 
-    def atomic_write(self, path, payload):
-        tmp = f"{path}.tmp"
-        with open(tmp, 'w') as f:
-            json.dump(payload, f)
-        os.replace(tmp, path)
+def atomic_json_save(path, data):
+    with open(path, "w") as f:
+        fcntl.flock(f, fcntl.LOCK_EX)
+        json.dump(data, f)
+        f.flush()
+        fcntl.flock(f, fcntl.LOCK_UN)
 
-    def evict(self, limit=100):
-        while len(self.cache) > limit:
-            self.cache.pop(next(iter(self.cache)))
+def apply_eviction(cache, ttl):
+    now = time.time()
+    expired = [k for k, v in cache.items() if now - v['ts'] > ttl]
+    for k in expired: del cache[k]
