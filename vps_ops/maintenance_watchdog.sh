@@ -1,17 +1,19 @@
 #!/bin/bash
-# VPS Maintenance: Monitor port and prune system logs
-CHECK_PORT=${1:-8080}
-TARGET_SERVICE="web-app"
+# VPS Maintenance: Port monitoring and log cleanup
+PORT=8080
+SERVICE="backend"
 
-echo "[$(date)] Starting health check on port $CHECK_PORT..."
-if ! ss -tulpn | grep -q ":$CHECK_PORT "; then
-    echo "Port $CHECK_PORT inactive. Restarting $TARGET_SERVICE..."
-    systemctl restart "$TARGET_SERVICE"
-    logger -t vps-watchdog "Restarted $TARGET_SERVICE due to port failure."
+# Monitor service by port and restart if down
+if ! ss -ltn | grep -q ":$PORT "; then
+  echo "[$(date)] Port $PORT inactive. Restarting $SERVICE..."
+  systemctl restart "$SERVICE"
 fi
 
-echo "Cleaning systemd journal (retaining 500M)..."
-journalctl --vacuum-size=500M
+# Manage log growth by vacuuming old entries
+echo "Cleaning up system logs..."
+journalctl --vacuum-time=2d
 
-echo "Current disk status:"
-df -h / | awk 'NR==2 {print $5 " used on root partition"}'
+# Output current health status
+uptime -p
+systemctl is-active "$SERVICE"
+df -h / | awk 'NR==2 {print "Disk Usage: " $5}'
