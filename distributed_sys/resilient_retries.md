@@ -1,16 +1,19 @@
+### Resilient Task Execution
+To prevent thundering herds, use **exponential backoff with jitter**:
 ```python
-import random, time, uuid
-def safe_exec(fn, key=None, i=0):
-    key = key or str(uuid.uuid4())
-    if cache.has(key): return # Idempotency check
+def safe_retry(task_id, attempt=0):
+    # 1. Calculate Backoff + Full Jitter
+    delay = (2 ** attempt) + random.uniform(0, 1)
+    
+    # 2. Verify Idempotency Key (e.g. Redis SETNX)
+    if not storage.claim_idempotency(task_id):
+        return "Conflict: Task handled"
+        
     try:
-        res = fn()
-        cache.set(key, 1) # Mark as processed
-        return res
-    except Exception:
-        if i > 4: raise
-        # Exponential backoff: 2^i + random jitter
-        delay = (2 ** i) + random.random()
-        time.sleep(delay)
-        return safe_exec(fn, key, i + 1)
+        return process_payload(task_id)
+    except TransientError:
+        if attempt < MAX_RETRIES:
+            time.sleep(delay)
+            return safe_retry(task_id, attempt + 1)
+        raise
 ```
