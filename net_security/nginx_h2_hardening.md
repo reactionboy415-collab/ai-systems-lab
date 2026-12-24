@@ -1,18 +1,15 @@
-### Nginx Security Hardening
+### Nginx & Fail2Ban Hardening
 
-#### Reverse Proxy HTTP/2 & TLS Headers
 ```nginx
-# Mitigate H2 Rapid Reset & enforce security
-http2_max_concurrent_streams 128;
-add_header Strict-Transport-Security "max-age=63072000" always;
-add_header X-Content-Type-Options nosniff;
+# SSL/TLS Security Headers
 ssl_protocols TLSv1.2 TLSv1.3;
-```
+ssl_prefer_server_ciphers off;
+add_header Strict-Transport-Security "max-age=31536000" always;
+add_header X-Content-Type-Options nosniff;
+add_header X-Frame-Options SAMEORIGIN;
 
-#### Fail2Ban Filter (`nginx-auth.conf`)
-```ini
+# Fail2Ban Filter Definition
+# Location: /etc/fail2ban/filter.d/nginx-recon.conf
 [Definition]
-# Detect common bot probing and 4xx spikes
-failregex = ^<HOST> -.*"(GET|POST|HEAD) .*(/wp-admin|/\.env|/setup\.php).*" 4[0-9]{2}
-ignoreregex = 
+failregex = ^<HOST> -.*"(GET|POST).*(etc/passwd|phpmyadmin|\.env).*" 404
 ```
