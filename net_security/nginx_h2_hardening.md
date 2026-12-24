@@ -1,15 +1,16 @@
-### Nginx & Fail2Ban Hardening
-
+### Nginx Hardening
 ```nginx
-# SSL/TLS Security Headers
-ssl_protocols TLSv1.2 TLSv1.3;
-ssl_prefer_server_ciphers off;
+# /etc/nginx/conf.d/security.conf
+http2_max_concurrent_streams 128;
+http2_body_preread_size 64k;
 add_header Strict-Transport-Security "max-age=31536000" always;
+add_header X-Frame-Options DENY;
 add_header X-Content-Type-Options nosniff;
-add_header X-Frame-Options SAMEORIGIN;
-
-# Fail2Ban Filter Definition
-# Location: /etc/fail2ban/filter.d/nginx-recon.conf
+```
+```ini
+# /etc/fail2ban/filter.d/nginx-h2-dos.conf
 [Definition]
-failregex = ^<HOST> -.*"(GET|POST).*(etc/passwd|phpmyadmin|\.env).*" 404
+failregex = ^<HOST>.*"HTTP/2.0" (400|444)
+            ^<HOST>.*"PRI \* HTTP/2.0"
+ignoreregex =
 ```
