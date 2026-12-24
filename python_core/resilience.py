@@ -1,18 +1,18 @@
-import asyncio, functools
+import asyncio
+from functools import wraps
 
-def async_retry(attempts=3):
-    def decorator(func):
-        @functools.wraps(func)
+def async_retry(retries: int = 3):
+    def decorator(f):
+        @wraps(f)
         async def wrapper(*args, **kwargs):
-            for i in range(attempts):
-                try: return await func(*args, **kwargs)
-                except Exception as e:
-                    if i == attempts - 1: raise e
+            for i in range(retries):
+                try: return await f(*args, **kwargs)
+                except Exception:
+                    if i == retries - 1: raise
         return wrapper
     return decorator
 
-async def throttled_gen(data, limit=5):
-    sem = asyncio.Semaphore(limit)
-    for item in data:
+async def safe_stream(sem: asyncio.Semaphore, items: list):
+    for item in items:
         async with sem:
             yield item
