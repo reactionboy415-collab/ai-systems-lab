@@ -1,16 +1,16 @@
 import hmac, hashlib
-from fastapi import Request
-from fastapi.responses import JSONResponse
+from fastapi import Request, HTTPException, status
 
-def verify_hmac(body: bytes, secret: str, signature: str) -> bool:
-    mac = hmac.new(secret.encode(), body, hashlib.sha256)
-    return hmac.compare_digest(mac.hexdigest(), signature)
+def wrap_response(data: dict, success: bool = True):
+    return {"status": "ok" if success else "fail", "result": data}
 
-def api_response(payload: dict, status: int = 200) -> JSONResponse:
-    return JSONResponse(
-        status_code=status,
-        content={"success": status < 400, "data": payload}
-    )
+async def verify_signature(request: Request, secret: str, header_name: str):
+    body = await request.body()
+    signature = hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(signature, request.headers.get(header_name, "")):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED)
 
-def get_rate_limit_key(request: Request) -> str:
-    return f"limit:{request.client.host}:{request.url.path}"
+def simple_limiter(key: str, cache: dict, threshold: int):
+    cache[key] = cache.get(key, 0) + 1
+    if cache[key] > threshold:
+        raise HTTPException(status_code=429, detail="Rate limit exceeded")
