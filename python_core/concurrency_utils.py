@@ -1,18 +1,21 @@
 import asyncio, functools
+from typing import AsyncGenerator
 
-def retry(n=3):
-    def dec(f):
-        @functools.wraps(f)
-        async def wrapper(*a, **k):
-            for i in range(n):
-                try: return await f(*a, **k)
-                except Exception:
-                    if i == n-1: raise
-                    await asyncio.sleep(0.1 * (2**i))
+_sem = asyncio.Semaphore(10)
+
+def async_retry_limit(retries: int = 3):
+    def decorator(func):
+        @functools.wraps(func)
+        async def wrapper(*args, **kwargs):
+            for attempt in range(retries):
+                try:
+                    async with _sem:
+                        return await func(*args, **kwargs)
+                except Exception as e:
+                    if attempt == retries - 1: raise e
         return wrapper
-    return dec
+    return decorator
 
-async def bounded_gen(items, limit=5):
-    sem = asyncio.Semaphore(limit)
-    for x in items:
-        async with sem: yield await retry()(asyncio.sleep)(0) or x
+async def memory_safe_stream(source_list: list) -> AsyncGenerator:
+    for item in source_list:
+        yield item
