@@ -1,17 +1,18 @@
-# Nginx H2 Hardening & Fail2ban
+### Nginx Security Hardening
 
+#### Hardened Proxy Headers
 ```nginx
-# /etc/nginx/conf.d/security.conf
-http2 on;
+listen 443 ssl http2;
 ssl_protocols TLSv1.2 TLSv1.3;
-add_header Strict-Transport-Security "max-age=63072000; preload" always;
-add_header X-Frame-Options DENY;
+ssl_prefer_server_ciphers on;
+add_header Strict-Transport-Security "max-age=63072000" always;
+add_header X-Frame-Options SAMEORIGIN;
 add_header X-Content-Type-Options nosniff;
-add_header Referrer-Policy "no-referrer-when-downgrade" always;
+http2_max_concurrent_streams 64;
+```
 
-# fail2ban filter definition
+#### Fail2Ban Filter Definition
+```ini
 [Definition]
-failregex = ^<HOST> -.*"(GET|POST).*" (403|404|444)
-ignoreregex =
-# Usage: fail2ban-client reload
+failregex = ^<HOST> -.*"(GET|POST).*(etc/passwd|phpmyadmin|wp-login)" 404
 ```
