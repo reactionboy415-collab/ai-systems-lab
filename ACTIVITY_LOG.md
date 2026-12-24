@@ -66,3 +66,4 @@
 - `2026-12-25 00:59:38 IST` **[distributed_sys]** — Logged architecture note on *Exponential backoff with jitter, idempotency keys, and worker queues*
 - `2026-12-25 01:43:07 IST` **[net_security]** — Logged architecture note on *Nginx HTTP/2 reverse proxy hardening, TLS headers, and fail2ban rules*
 - `2026-12-25 02:19:49 IST` **[vps_ops]** — Logged architecture note on *Linux VPS systemd watchdog scripts, journald cleanup, and port monitoring*
+- `2026-12-25 02:47:14 IST` **[api_gateway]** — Logged architecture note on *FastAPI rate limiters, HMAC webhook validators, and JSON response wrappers*
