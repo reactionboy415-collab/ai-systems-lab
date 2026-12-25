@@ -1,16 +1,15 @@
 import hmac, hashlib
-from fastapi import Request, HTTPException, status
+from fastapi import HTTPException
+from fastapi.responses import JSONResponse
 
-def wrap_response(data: dict, success: bool = True):
-    return {"status": "ok" if success else "fail", "result": data}
+def verify_hmac(secret: str, signature: str, body: bytes):
+    mac = hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(mac, signature):
+        raise HTTPException(status_code=401, detail="Invalid signature")
 
-async def verify_signature(request: Request, secret: str, header_name: str):
-    body = await request.body()
-    signature = hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
-    if not hmac.compare_digest(signature, request.headers.get(header_name, "")):
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED)
+def api_response(data: dict = None, error: str = None, status: int = 200):
+    payload = {"success": status < 400, "result": data, "error": error}
+    return JSONResponse(status_code=status, content=payload)
 
-def simple_limiter(key: str, cache: dict, threshold: int):
-    cache[key] = cache.get(key, 0) + 1
-    if cache[key] > threshold:
-        raise HTTPException(status_code=429, detail="Rate limit exceeded")
+# Rate limiting note: Integrate with Redis-backed Fixed Window or Token Bucket
+# logic at the dependency level to guard these validated endpoints.
