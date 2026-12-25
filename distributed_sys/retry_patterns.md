@@ -1,17 +1,18 @@
-### Resilient Task Processing
+### Distributed Reliability Pattern
 
 ```python
-def process_with_retry(task, attempt=0):
-    # Idempotency: Guard against duplicate execution
-    if redis.exists(task.idempotency_key): return
-    try:
-        process_job(task)
-        redis.set(task.idempotency_key, "done", ex=86400)
-    except TransientError:
-        if attempt < 5:
-            # Full Jitter backoff prevents thundering herds
-            sleep_time = random.uniform(0, min(30, 2 ** attempt))
-            worker_queue.push(task, attempt + 1, delay=sleep_time)
-        else:
-            dlq.push(task)
+import time, random
+def safe_retry(func, key, retries=5):
+    for i in range(retries):
+        try:
+            # Ensure idempotency via unique request key check
+            return func(idempotency_key=key)
+        except Exception:
+            # Exponential backoff with Full Jitter
+            delay = random.uniform(0, min(60, 2 ** i))
+            time.sleep(delay)
+    raise Exception("Retry limit reached")
+
+# Worker checks key in Redis/DB, then executes safe_retry.
+# Prevents duplicate processing during network partitions.
 ```
