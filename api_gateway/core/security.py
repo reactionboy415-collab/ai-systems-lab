@@ -1,15 +1,16 @@
 import hmac, hashlib
-from fastapi import HTTPException
-from fastapi.responses import JSONResponse
+from fastapi import Request, HTTPException
 
-def verify_hmac(secret: str, signature: str, body: bytes):
+async def verify_hmac(request: Request, secret: str):
+    signature = request.headers.get("X-Hub-Signature-256", "")
+    body = await request.body()
     mac = hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
-    if not hmac.compare_digest(mac, signature):
-        raise HTTPException(status_code=401, detail="Invalid signature")
+    if not hmac.compare_digest(f"sha256={mac}", signature):
+        raise HTTPException(status_code=401, detail="Invalid HMAC signature")
 
-def api_response(data: dict = None, error: str = None, status: int = 200):
-    payload = {"success": status < 400, "result": data, "error": error}
-    return JSONResponse(status_code=status, content=payload)
+def api_envelope(data: any, status_code: int = 200):
+    return {"status": "success" if status_code < 400 else "failure", "data": data}
 
-# Rate limiting note: Integrate with Redis-backed Fixed Window or Token Bucket
-# logic at the dependency level to guard these validated endpoints.
+# Rate Limiting Architecture Note:
+# Implement 'Fixed Window' or 'Token Bucket' using a Redis backend via dependency injection
+# to manage shared state across distributed API gateway instances safely.
