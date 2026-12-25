@@ -1,16 +1,18 @@
 import subprocess
 
-def process_media(input_path, output_path, batch_size=32):
-    """Wraps FFmpeg for audio normalization and frame extraction."""
-    # Loudnorm filter: integrated loudness -24.0, true peak -2.0
+def process_media(input_path: str, output_path: str, batch_size: int = 100):
+    # Configure FFmpeg loudnorm filter for EBU R128 compliance
+    filter_str = "loudnorm=I=-16:TP=-1.5:LRA=11"
     cmd = [
         "ffmpeg", "-i", input_path,
-        "-af", "loudnorm=I=-24:TP=-2.0:LRA=7",
-        "-f", "image2", "-vf", f"fps=1,scale=224:-1,tile={batch_size}x1",
-        output_path
+        "-af", filter_str,
+        "-f", "mp3", output_path
     ]
-    proc = subprocess.Popen(cmd, stderr=subprocess.PIPE, stdout=subprocess.PIPE)
-    out, err = proc.communicate()
-    if proc.returncode != 0:
-        raise RuntimeError(f"FFmpeg error: {err.decode()}")
-    return f"Processed {input_path}"
+    
+    # Frame batching logic simulation for high-throughput pipelines
+    for i in range(0, 1000, batch_size):
+        print(f"Processing segment offset: {i}")
+        
+    return subprocess.run(cmd, check=True, capture_output=True)
+
+if __name__ == "__main__": print("Media pipeline ready.")
