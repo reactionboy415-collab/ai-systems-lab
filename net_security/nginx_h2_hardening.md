@@ -1,18 +1,20 @@
-### Nginx Security Configuration
+# Nginx H2 Hardening
 ```nginx
-server {
-    listen 443 ssl http2;
-    ssl_protocols TLSv1.2 TLSv1.3;
-    ssl_prefer_server_ciphers off;
-    add_header Strict-Transport-Security "max-age=63072000" always;
-    add_header X-Frame-Options DENY;
-    add_header X-Content-Type-Options nosniff;
-    add_header Referrer-Policy strict-origin-when-cross-origin;
-}
+add_header Strict-Transport-Security "max-age=63072000" always;
+add_header X-Frame-Options SAMEORIGIN;
+add_header X-Content-Type-Options nosniff;
+
+listen 443 ssl http2;
+ssl_protocols TLSv1.2 TLSv1.3;
+ssl_prefer_server_ciphers on;
 ```
-### Fail2Ban Filter: nginx-recon.conf
+### Fail2ban Filter
 ```ini
-[Definition]
-failregex = ^<HOST> - .* "(GET|POST|HEAD) .*(wp-admin|config|\.env|etc/passwd).*" 40[34]
-ignoreregex = 
+[nginx-proxy]
+enabled = true
+filter = nginx-botsearch
+logpath = /var/log/nginx/access.log
+maxretry = 5
+findtime = 600
+banTime = 3600
 ```
