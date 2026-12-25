@@ -1,19 +1,18 @@
 import asyncio
 from functools import wraps
-
-def async_retry(attempts=3):
-    def decorator(func):
-        @wraps(func)
-        async def wrapper(*args, **kwargs):
-            for i in range(attempts):
-                try: return await func(*args, **kwargs)
-                except Exception:
-                    if i == attempts - 1: raise
-                    await asyncio.sleep(0.1)
-        return wrapper
-    return decorator
-
-async def throttled_gen(items, limit):
+def retry(n=3):
+    def deco(f):
+        @wraps(f)
+        async def wrap(*a, **k):
+            for i in range(n):
+                try: return await f(*a, **k)
+                except Exception: 
+                    if i == n - 1: raise
+        return wrap
+    return deco
+async def bounded_gen(f, items, limit):
     sem = asyncio.Semaphore(limit)
-    for item in items:
-        async with sem: yield item
+    async def work(i):
+        async with sem: return await f(i)
+    for task in asyncio.as_completed([work(i) for i in items]):
+        yield await task
