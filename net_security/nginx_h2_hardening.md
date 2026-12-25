@@ -1,20 +1,18 @@
-### Nginx Security Hardening & Fail2ban
-
-Add these headers to your `server` block for TLS/H2 protection:
+### Nginx Hardening & Fail2Ban Rules
+Add these to your Nginx `server` block for H2 and TLS security:
 ```nginx
-listen 443 ssl http2;
 add_header Strict-Transport-Security "max-age=63072000" always;
 add_header X-Frame-Options "DENY" always;
-add_header X-Content-Type-Options "nosniff" always;
-ssl_protocols TLSv1.2 TLSv1.3;
-ssl_prefer_server_ciphers on;
+http2_max_concurrent_streams 128;
 ```
-Fail2ban jail configuration (`jail.local`):
+Define `/etc/fail2ban/filter.d/nginx-bad-req.conf`:
 ```ini
-[nginx-4xx]
+[Definition]
+failregex = ^<HOST> - .* "(GET|POST) .* HTTP/.*" (444|400|403)
+```
+Enable the jail in `jail.local`:
+```ini
+[nginx-bad-req]
 enabled = true
 port = http,https
-filter = nginx-botsearch
-logpath = /var/log/nginx/access.log
-maxretry = 5
 ```
