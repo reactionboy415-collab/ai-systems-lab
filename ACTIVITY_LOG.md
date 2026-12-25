@@ -73,3 +73,4 @@
 - `2026-12-26 00:46:48 IST` **[storage_engine]** — Logged architecture note on *Atomic flat-file JSON locking, SQLite WAL tuning, and cache eviction*
 - `2026-12-26 01:46:58 IST` **[storage_engine]** — Logged architecture note on *Atomic flat-file JSON locking, SQLite WAL tuning, and cache eviction*
 - `2026-12-26 02:30:24 IST` **[storage_engine]** — Logged architecture note on *Atomic flat-file JSON locking, SQLite WAL tuning, and cache eviction*
+- `2026-12-26 03:09:47 IST` **[api_gateway]** — Logged architecture note on *FastAPI rate limiters, HMAC webhook validators, and JSON response wrappers*
