@@ -1,17 +1,16 @@
 #!/bin/bash
-# VPS Maintenance: Cleanup logs and verify services
-set -euo pipefail
+CHECK_PORT=443
+SERVICE_NAME="nginx"
+MAX_LOG_SIZE="500M"
 
-echo "--- Cleaning Journald logs > 2 days ---"
-journalctl --vacuum-time=2d
+# Monitor port status and restart service if bound port is missing
+if ! ss -tulpn | grep -q ":$CHECK_PORT "; then
+  echo "[$(date)] Port $CHECK_PORT down. Restarting $SERVICE_NAME..."
+  systemctl restart "$SERVICE_NAME"
+fi
 
-echo "--- Checking critical ports ---"
-for port in 80 443; do
-    ss -tuln | grep -q ":$port " || echo "CRITICAL: Port $port unreachable"
-done
+# Perform journald cleanup to maintain disk health
+echo "Optimizing system logs..."
+journalctl --vacuum-size="$MAX_LOG_SIZE" --quiet
 
-echo "--- Systemd Watchdog ---"
-systemctl list-units --state=failed --no-legend | while read -r unit _; do
-    echo "Restarting failed unit: $unit"
-    systemctl restart "$unit"
-done
+echo "Health check completed."
