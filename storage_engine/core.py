@@ -1,17 +1,17 @@
-import sqlite3, collections
+import json, os, sqlite3
+from tempfile import NamedTemporaryFile
 
-class StorageCore:
-    def __init__(self, dsn: str, capacity: int = 1024):
-        self.conn = sqlite3.connect(dsn, isolation_level=None)
-        self.conn.execute("PRAGMA journal_mode=WAL;")
-        self.conn.execute("PRAGMA synchronous=NORMAL;")
-        self.conn.execute("CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT)")
-        self.cache = collections.OrderedDict()
-        self.capacity = capacity
+class AtomicStore:
+    def __init__(self, db_path):
+        self.conn = sqlite3.connect(db_path, isolation_level=None)
+        self.conn.execute("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;")
 
-    def commit(self, key: str, data: str):
-        if key in self.cache: self.cache.move_to_end(key)
-        self.cache[key] = data
-        if len(self.cache) > self.capacity:
-            self.cache.popitem(last=False)
-        self.conn.execute("INSERT OR REPLACE INTO kv (k, v) VALUES (?, ?)", (key, data))
+    def safe_json_write(self, path, data):
+        with NamedTemporaryFile('w', dir=os.path.dirname(path), delete=False) as f:
+            json.dump(data, f)
+            tmp = f.name
+        os.replace(tmp, path)
+
+    def lru_evict(self, cache, max_size):
+        while len(cache) > max_size:
+            cache.pop(next(iter(cache)))
