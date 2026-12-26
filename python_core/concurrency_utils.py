@@ -1,21 +1,18 @@
-import asyncio
-from functools import wraps
-
-def retry_task(retries=3):
+import asyncio, functools
+from typing import AsyncIterable, Any, Callable
+def retry(times: int):
     def decorator(f):
-        @wraps(f)
+        @functools.wraps(f)
         async def wrapper(*a, **kw):
-            for i in range(retries):
+            for i in range(times):
                 try: return await f(*a, **kw)
                 except Exception:
-                    if i == retries - 1: raise
-                    await asyncio.sleep(0.1)
-        return wrapper
-    return decorator
+                    if i == times - 1: raise
+                    await asyncio.sleep(0.5)
+            return wrapper
+        return decorator
 
-async def memory_safe_stream(items, limit=5):
+async def throttled_gen(items: list, limit: int, op: Callable) -> AsyncIterable[Any]:
     sem = asyncio.Semaphore(limit)
-    async def worker(item):
-        async with sem: return await retry_task()(lambda: item)()
-    for coro in asyncio.as_completed([worker(i) for i in items]):
-        yield await coro
+    async def work(i): async with sem: return await op(i)
+    for t in asyncio.as_completed([work(i) for i in items]): yield await t
