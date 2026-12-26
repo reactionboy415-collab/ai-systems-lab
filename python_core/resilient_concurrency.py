@@ -1,19 +1,19 @@
 import asyncio, functools
 
-def retry(func):
-    @functools.wraps(func)
-    async def wrapper(*args, **kwargs):
-        for i in range(3):
-            try: return await func(*args, **kwargs)
-            except Exception:
-                if i == 2: raise
-                await asyncio.sleep(0.1)
-    return wrapper
+def retry(limit: int):
+    def decorator(f):
+        @functools.wraps(f)
+        async def wrapper(*args, **kwargs):
+            for i in range(limit):
+                try: return await f(*args, **kwargs)
+                except Exception:
+                    if i == limit - 1: raise
+                    await asyncio.sleep(0.1)
+        return wrapper
+    return decorator
 
-async def semaphore_generator(data, limit):
-    """Streams data with memory-safe concurrency backpressure."""
-    sem = asyncio.Semaphore(limit)
-    for item in data:
-        async with sem:
-            # Simulates processing with retry logic
-            yield await retry(asyncio.sleep)(0.01) or item
+async def safe_stream(data, sem):
+    @retry(3)
+    async def proc(x):
+        async with sem: return x
+    for item in data: yield await proc(item)
