@@ -1,19 +1,19 @@
-### Resiliency Patterns
+### Distributed Retry Strategy
 
 ```python
-import time, random
+import random, time
 
-def enqueue_with_retry(queue, task, key, attempt=0):
-    # Idempotency key prevents duplicate processing in queues
+def process_job(payload, attempt, idempotency_key):
+    # 1. Idempotency Check: prevent duplicate execution
+    if not db.claim_key(idempotency_key): return
+
     try:
-        return queue.push(task, request_id=key)
-    except Exception:
-        if attempt < 5:
-            # Exponential backoff: 2^n
-            wait = (2 ** attempt)
-            # Full Jitter: rand(0, wait)
-            jitter = random.uniform(0, wait)
-            time.sleep(jitter)
-            return enqueue_with_retry(queue, task, key, attempt + 1)
-        raise
+        perform_mutation(payload)
+    except RetriableError:
+        # 2. Exponential Backoff + Full Jitter
+        # Formula: min(cap, base * 2^attempt) + random
+        wait = min(300, (2 ** attempt)) + random.uniform(0, 1)
+        
+        # 3. Re-enqueue into Worker Queue
+        queue.push(payload, attempt + 1, delay=wait)
 ```
