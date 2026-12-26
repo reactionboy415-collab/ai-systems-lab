@@ -1,17 +1,16 @@
-# Resilient Worker Pattern
-Implement reliable processing using idempotency keys and jittered backoff.
-
+# Reliable Worker Pattern
 ```python
-import time, random
+def process_with_retry(job, db, queue):
+    if db.is_processed(job.idempotency_key):
+        return
 
-def execute_task(task_id, idempotency_key, attempt=0):
-    if db.exists(idempotency_key): return
     try:
-        result = worker_logic(task_id)
-        db.save(idempotency_key, result)
+        perform_action(job)
+        db.record_success(job.idempotency_key)
     except TransientError:
-        # Full Jitter: sleep = random_between(0, base * 2^attempt)
-        delay = random.uniform(0, min(30, 2 ** attempt))
-        time.sleep(delay)
-        return execute_task(task_id, idempotency_key, attempt + 1)
+        # Exponential backoff + Full Jitter
+        retries = job.metadata.get('retries', 0)
+        delay = (2 ** retries) + random.uniform(0, 1)
+        job.metadata['retries'] = retries + 1
+        queue.push(job, delay=delay)
 ```
