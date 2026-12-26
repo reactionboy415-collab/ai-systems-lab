@@ -1,18 +1,16 @@
 #!/bin/bash
-# VPS maintenance script for logs and service health
-TARGET_PORT=8080
-TARGET_SERVICE="backend"
-LOG_RETENTION="500M"
+# VPS maintenance: Journal cleanup + Port health check
+PORT=8080
+LOG_RETAIN="1d"
 
-echo "[$(date)] Running VPS maintenance tasks..."
+echo "--- Cleaning logs older than $LOG_RETAIN ---"
+journalctl --vacuum-time=$LOG_RETAIN
 
-# Clean systemd journal logs to free disk space
-journalctl --vacuum-size=$LOG_RETENTION
-
-# Check if port is listening and restart service if necessary
-if ! ss -tulpn | grep -q ":$TARGET_PORT "; then
-  echo "Port $TARGET_PORT down. Restarting $TARGET_SERVICE..."
-  systemctl restart $TARGET_SERVICE
+echo "--- Checking Port $PORT ---"
+if ! ss -tuln | grep -q ":$PORT "; then
+  echo "Port $PORT is down. Restarting main-service..."
+  systemctl restart main-service
 else
-  echo "Service is healthy on port $TARGET_PORT"
+  echo "Port $PORT is active."
+  systemd-notify WATCHDOG=1
 fi
