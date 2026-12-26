@@ -1,19 +1,18 @@
-import sqlite3, os, json
+import os, json, tempfile, sqlite3
 
-class FastStorage:
-    def __init__(self, path=":memory:"):
-        self.db = sqlite3.connect(path, isolation_level=None)
-        self.db.execute("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;")
-        self.cache = {}
-
-    def atomic_save(self, path, data):
-        tmp = f"{path}.tmp"
-        with open(tmp, 'w') as f:
+def atomic_save(path, data):
+    """Atomic JSON write via temporary file swap to ensure consistency."""
+    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path))
+    try:
+        with os.fdopen(fd, 'w') as f:
             json.dump(data, f)
-            f.flush()
-            os.fsync(f.fileno())
         os.replace(tmp, path)
+    except Exception:
+        if os.path.exists(tmp): os.remove(tmp)
+        raise
 
-    def cache_put(self, key, val, limit=100):
-        if len(self.cache) >= limit: self.cache.pop(next(iter(self.cache)))
-        self.cache[key] = val
+def optimize_db(conn):
+    """Enable WAL mode and set 2MB cache limit for efficient eviction."""
+    conn.execute("PRAGMA journal_mode=WAL")
+    conn.execute("PRAGMA synchronous=NORMAL")
+    conn.execute("PRAGMA cache_size=-2000")
