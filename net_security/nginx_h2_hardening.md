@@ -1,18 +1,20 @@
-# Nginx Proxy Hardening
+### Nginx Security Hardening
 
-### Hardened TLS Config
 ```nginx
-listen 443 ssl http2;
-ssl_protocols TLSv1.2 TLSv1.3;
+# HTTP/2 Limits and TLS Headers
+http2_max_concurrent_streams 128;
 add_header Strict-Transport-Security "max-age=63072000" always;
 add_header X-Frame-Options "SAMEORIGIN";
-add_header Content-Security-Policy "default-src 'self';";
+add_header X-Content-Type-Options "nosniff";
+ssl_protocols TLSv1.2 TLSv1.3;
 ```
 
-### Fail2ban Filter
+### Fail2Ban Configuration
+
+File: `/etc/fail2ban/filter.d/nginx-hardened.conf`
 ```ini
 [Definition]
-# Blocks hosts triggering 403 or 444 status codes
-failregex = ^<HOST> -.*"(GET|POST).*" (403|444)
-ignoreregex = 
+failregex = ^<HOST> -.*"(GET|POST) .* HTTP/.*" (444|403|401)
 ```
+
+Enable in `jail.local` targeting `/var/log/nginx/access.log`.
