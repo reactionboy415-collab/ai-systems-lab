@@ -75,3 +75,4 @@
 - `2026-12-26 02:30:24 IST` **[storage_engine]** — Logged architecture note on *Atomic flat-file JSON locking, SQLite WAL tuning, and cache eviction*
 - `2026-12-26 03:09:47 IST` **[api_gateway]** — Logged architecture note on *FastAPI rate limiters, HMAC webhook validators, and JSON response wrappers*
 - `2026-12-27 00:10:01 IST` **[distributed_sys]** — Logged architecture note on *Exponential backoff with jitter, idempotency keys, and worker queues*
+- `2026-12-27 01:25:02 IST` **[distributed_sys]** — Logged architecture note on *Exponential backoff with jitter, idempotency keys, and worker queues*
