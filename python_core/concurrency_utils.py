@@ -1,18 +1,18 @@
 import asyncio, functools
-from typing import AsyncIterable, Any, Callable
-def retry(times: int):
+
+def retry(n=3):
     def decorator(f):
         @functools.wraps(f)
-        async def wrapper(*a, **kw):
-            for i in range(times):
-                try: return await f(*a, **kw)
+        async def wrapper(*a, **k):
+            for i in range(n):
+                try: return await f(*a, **k)
                 except Exception:
-                    if i == times - 1: raise
-                    await asyncio.sleep(0.5)
-            return wrapper
-        return decorator
+                    if i == n - 1: raise
+        return wrapper
+    return decorator
 
-async def throttled_gen(items: list, limit: int, op: Callable) -> AsyncIterable[Any]:
-    sem = asyncio.Semaphore(limit)
-    async def work(i): async with sem: return await op(i)
-    for t in asyncio.as_completed([work(i) for i in items]): yield await t
+async def throttled_generator(sem, iterable):
+    """Memory-safe generator with semaphore backpressure."""
+    for item in iterable:
+        async with sem:
+            yield item
