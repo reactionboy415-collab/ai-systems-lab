@@ -1,18 +1,17 @@
-### Distributed Retry Strategy
-Combine exponential backoff, jitter, and idempotency for robust queues.
+### Distributed Resiliency Pattern
 
 ```python
-import time, random
+def execute_with_backoff(task_id, attempt=0):
+    if cache.exists(f"idempotency:{task_id}"): return
 
-def execute_task(request_id, retry_count):
-    # Exponential backoff with jitter
-    sleep_sec = (2 ** retry_count) * random.random()
-    time.sleep(sleep_sec)
-
-    # Idempotency key check
-    if not cache.set(f"idemp:{request_id}", "locked", nx=True, ex=3600):
-        return "Already Processed"
-
-    return worker_logic()
+    try:
+        process_task(task_id)
+        cache.set(f"idempotency:{task_id}", True, expire=86400)
+    except Exception as e:
+        if attempt > 5: raise e
+        
+        # Exponential backoff (2^n) + jitter
+        delay = (2 ** attempt) + random.random()
+        time.sleep(delay)
+        return execute_with_backoff(task_id, attempt + 1)
 ```
-Use `nx=True` to ensure only one worker processes the unique key.
