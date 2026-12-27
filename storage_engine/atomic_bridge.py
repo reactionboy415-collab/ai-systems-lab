@@ -1,21 +1,17 @@
-import json, sqlite3, os, fcntl
+import sqlite3, fcntl, collections
 
-def atomic_json_write(path, data):
-    with open(path, 'w') as f:
-        fcntl.flock(f, fcntl.LOCK_EX)
-        json.dump(data, f)
-        f.flush(); os.fsync(f.fileno())
+class AtomicStore:
+    def __init__(self, db_path, cache_size=64):
+        self.db = sqlite3.connect(db_path)
+        self.db.execute("PRAGMA journal_mode=WAL;")
+        self.cache = collections.OrderedDict()
+        self.size = cache_size
 
-def tune_sqlite(conn):
-    conn.execute("PRAGMA journal_mode=WAL")
-    conn.execute("PRAGMA synchronous=NORMAL")
-    conn.execute("PRAGMA cache_size=-64000")
-
-class SimpleCache:
-    def __init__(self, limit=100):
-        self.cache = {}
-        self.limit = limit
-    def put(self, key, val):
-        if len(self.cache) >= self.limit:
-            self.cache.pop(next(iter(self.cache)))
-        self.cache[key] = val
+    def sync_put(self, key, payload):
+        with open(f"{key}.lock", "w") as lockfile:
+            fcntl.flock(lockfile, fcntl.LOCK_EX)
+            if len(self.cache) >= self.size:
+                self.cache.popitem(last=False)
+            self.cache[key] = payload
+            self.db.execute("INSERT OR REPLACE INTO data VALUES (?, ?)", (key, payload))
+            self.db.commit()
