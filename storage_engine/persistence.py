@@ -1,18 +1,16 @@
-import json, os, sqlite3
-from collections import OrderedDict
+import sqlite3, json, fcntl
 
-class HybridStorage:
-    def __init__(self, db_path, cache_limit=128):
-        self.cache = OrderedDict()
-        self.limit = cache_limit
-        self.conn = sqlite3.connect(db_path)
-        self.conn.execute("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;")
+def apply_tuning(conn):
+    conn.executescript("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;")
 
-    def atomic_save_json(self, path, data):
-        tmp = f"{path}.tmp"
-        with open(tmp, 'w') as f:
-            json.dump(data, f)
-        os.replace(tmp, path)
-        self.cache[path] = data
-        if len(self.cache) > self.limit:
-            self.cache.popitem(last=False)
+def atomic_write(path, delta, cache):
+    with open(path, "r+") as f:
+        fcntl.flock(f, fcntl.LOCK_EX)
+        store = json.load(f) | delta
+        f.seek(0)
+        f.truncate()
+        json.dump(store, f)
+        if len(cache) >= 128: 
+            cache.pop(next(iter(cache)))
+        cache[path] = store
+        fcntl.flock(f, fcntl.LOCK_UN)
