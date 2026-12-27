@@ -1,18 +1,17 @@
-import os, json, tempfile, sqlite3
+import sqlite3, json, os, collections
 
-def atomic_save(path, data):
-    """Atomic JSON write via temporary file swap to ensure consistency."""
-    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path))
-    try:
-        with os.fdopen(fd, 'w') as f:
-            json.dump(data, f)
-        os.replace(tmp, path)
-    except Exception:
-        if os.path.exists(tmp): os.remove(tmp)
-        raise
+class HybridStore:
+    def __init__(self, db_path, cache_limit=500):
+        self.conn = sqlite3.connect(db_path, isolation_level=None)
+        self.conn.execute("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;")
+        self.cache = collections.OrderedDict()
+        self.limit = cache_limit
 
-def optimize_db(conn):
-    """Enable WAL mode and set 2MB cache limit for efficient eviction."""
-    conn.execute("PRAGMA journal_mode=WAL")
-    conn.execute("PRAGMA synchronous=NORMAL")
-    conn.execute("PRAGMA cache_size=-2000")
+    def save_json_atomic(self, path, data):
+        tmp = f"{path}.tmp"
+        with open(tmp, 'w') as f: json.dump(data, f)
+        os.replace(tmp, path)  # Atomic filesystem rename
+
+    def cache_set(self, key, val):
+        if len(self.cache) >= self.limit: self.cache.popitem(last=False)
+        self.cache[key] = val
