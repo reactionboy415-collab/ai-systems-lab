@@ -1,18 +1,18 @@
-import sqlite3, json, os, tempfile, time
+import json, os, sqlite3
+from collections import OrderedDict
 
-def setup_sqlite(path):
-    conn = sqlite3.connect(path)
-    conn.executescript("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;")
-    return conn
+class HybridStorage:
+    def __init__(self, db_path, cache_limit=128):
+        self.cache = OrderedDict()
+        self.limit = cache_limit
+        self.conn = sqlite3.connect(db_path)
+        self.conn.execute("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;")
 
-def atomic_json_dump(path, data):
-    tmp_fd, tmp_path = tempfile.mkstemp(dir=os.path.dirname(path))
-    with os.fdopen(tmp_fd, 'w') as f:
-        json.dump(data, f)
-    os.replace(tmp_path, path)
-
-def prune_cache(cache_dir, ttl=600):
-    now = time.time()
-    for entry in os.scandir(cache_dir):
-        if entry.stat().st_mtime < (now - ttl):
-            os.remove(entry.path)
+    def atomic_save_json(self, path, data):
+        tmp = f"{path}.tmp"
+        with open(tmp, 'w') as f:
+            json.dump(data, f)
+        os.replace(tmp, path)
+        self.cache[path] = data
+        if len(self.cache) > self.limit:
+            self.cache.popitem(last=False)
