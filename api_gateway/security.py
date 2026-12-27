@@ -1,17 +1,21 @@
-import hmac, hashlib
+import hmac, hashlib, time
 from fastapi import Request, HTTPException
-from fastapi.responses import JSONResponse
 
-def verify_hmac(body: bytes, signature: str, secret: str) -> bool:
-    """Securely validates incoming webhook signatures using HMAC-SHA256."""
+def verify_hmac_signature(body: bytes, signature: str, secret: str) -> bool:
     expected = hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
-    return hmac.compare_digest(expected, signature)
+    return hmac.compare_digest(f'sha256={expected}', signature)
 
-def wrap_json(payload: dict, code: int = 200) -> JSONResponse:
-    """Standardizes API response structure with success/fail envelopes."""
-    envelope = {"status": "ok" if code < 400 else "fail", "payload": payload}
-    return JSONResponse(status_code=code, content=envelope)
+class RateLimiter:
+    def __init__(self, limit: int, window: int):
+        self.history = {}
+        self.limit, self.window = limit, window
 
-async def get_client_id(request: Request) -> str:
-    """Extracts client host for distributed rate limiting keys."""
-    return request.client.host if request.client else "127.0.0.1"
+    def is_allowed(self, client_id: str) -> bool:
+        now = time.time()
+        self.history[client_id] = [t for t in self.history.get(client_id, []) if now - t < self.window]
+        if len(self.history[client_id]) >= self.limit: return False
+        self.history[client_id].append(now)
+        return True
+
+def wrap_res(data: any, code: int = 200):
+    return {'ok': code < 400, 'data': data, 'timestamp': int(time.time())}
