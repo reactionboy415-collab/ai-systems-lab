@@ -81,3 +81,4 @@
 - `2026-12-27 03:47:42 IST` **[media_pipeline]** — Logged architecture note on *FFmpeg subprocess wrappers, audio loudnorm filters, and frame batching*
 - `2026-12-27 04:46:52 IST` **[distributed_sys]** — Logged architecture note on *Exponential backoff with jitter, idempotency keys, and worker queues*
 - `2026-12-27 05:46:01 IST` **[net_security]** — Logged architecture note on *Nginx HTTP/2 reverse proxy hardening, TLS headers, and fail2ban rules*
+- `2026-12-28 00:10:01 IST` **[python_core]** — Logged architecture note on *Python async semaphore patterns, retry decorators, and memory-safe generators*
