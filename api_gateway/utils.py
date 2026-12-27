@@ -1,16 +1,16 @@
-import hmac, hashlib
-from fastapi import Request, HTTPException, status
-from fastapi.responses import JSONResponse
-
-def api_response(data: dict, code: int = 200):
-    return JSONResponse(content={"status": "success", "data": data}, status_code=code)
-
-def verify_hmac(body: bytes, signature: str, secret: str):
-    expected = hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
-    if not hmac.compare_digest(expected, signature):
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED)
-
-async def rate_limit(request: Request, limit: int = 100):
-    request.state.remaining = limit - 1
-    if request.state.remaining < 0:
-        raise HTTPException(status_code=429, detail="Rate limit exceeded")
+import hmac, hashlib, time
+from fastapi import Request, HTTPException
+from typing import Any, Dict
+def wrap_res(data: Any) -> Dict: return {"status": "ok", "data": data}
+async def verify_hmac(req: Request, secret: str, sig_header: str):
+    body, sig = await req.body(), req.headers.get(sig_header, "")
+    valid = hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(valid, sig):
+        raise HTTPException(status_code=401, detail="Unauthorized")
+class Limiter:
+    def __init__(self): self.hits = {}
+    def check(self, key: str, cap: int) -> bool:
+        now = time.time()
+        self.hits[key] = [t for t in self.hits.get(key, []) if now - t < 60]
+        if len(self.hits[key]) >= cap: return False
+        self.hits.setdefault(key, []).append(now); return True
