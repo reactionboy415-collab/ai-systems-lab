@@ -1,16 +1,16 @@
 #!/bin/bash
-# VPS maintenance: Journal cleanup + Port health check
-PORT=8080
-LOG_RETAIN="1d"
+# VPS Maintenance: Port Watchdog and Log Rotation
+TARGET_PORT=8080
+SERVICE_NAME="web-api"
 
-echo "--- Cleaning logs older than $LOG_RETAIN ---"
-journalctl --vacuum-time=$LOG_RETAIN
-
-echo "--- Checking Port $PORT ---"
-if ! ss -tuln | grep -q ":$PORT "; then
-  echo "Port $PORT is down. Restarting main-service..."
-  systemctl restart main-service
-else
-  echo "Port $PORT is active."
-  systemd-notify WATCHDOG=1
+echo "[$(date)] Running health checks..."
+if ! ss -tulpn | grep -q ":$TARGET_PORT "; then
+  echo "Port $TARGET_PORT down. Restarting $SERVICE_NAME..."
+  systemctl restart "$SERVICE_NAME"
 fi
+
+echo "Performing journald cleanup..."
+journalctl --vacuum-time=3d --quiet
+journalctl --vacuum-size=100M --quiet
+
+echo "System maintenance complete."
