@@ -1,16 +1,18 @@
 #!/bin/bash
-# VPS Maintenance: Cleanup journal and verify SSH availability
+# VPS health script: Log cleanup and watchdog
 set -euo pipefail
+SERVICES=("nginx" "sshd")
+PORT=80
 
-echo "--- Cleaning journald logs (keeping last 3 days) ---"
-journalctl --vacuum-time=3d
+echo "--- Vacuuming logs ---"
+journalctl --vacuum-time=2d
 
-echo "--- Checking Port 22 (SSH) status ---"
-if ! ss -tuln | grep -q ":22 "; then
-  echo "[ALERT] Port 22 is not listening! Attempting sshd restart..."
-  systemctl restart sshd
-else
-  echo "[OK] SSH service is healthy."
+for svc in "${SERVICES[@]}"; do
+  systemctl is-active --quiet "$svc" || systemctl restart "$svc"
+done
+
+if ! ss -tuln | grep -q ":$PORT "; then
+  echo "Port $PORT offline"
+  exit 1
 fi
-
-echo "--- Maintenance complete ---"
+echo "System healthy"
