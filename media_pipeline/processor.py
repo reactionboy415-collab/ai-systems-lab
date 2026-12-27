@@ -1,16 +1,17 @@
 import subprocess
 
-def process_media(input_path, output_path, batch_size=32):
-    """Standardize audio levels and yield frame batch indices."""
-    filter_chain = "loudnorm=I=-16:TP=-1.5:LRA=11"
-    cmd = ["ffmpeg", "-i", input_path, "-af", filter_chain, "-y", output_path]
-    subprocess.run(cmd, check=True, capture_output=True)
+def apply_loudnorm(src: str, dst: str):
+    """Normalize audio levels using FFmpeg loudnorm filter."""
+    cmd = [
+        "ffmpeg", "-i", src, "-af", "loudnorm=I=-24:LRA=7:tp=-2",
+        "-c:a", "libopus", "-b:a", "128k", dst, "-y"
+    ]
+    return subprocess.run(cmd, check=True, capture_output=True)
 
-    # Yielding batches for downstream vision tasks
-    total_frames = 960
-    for i in range(0, total_frames, batch_size):
-        yield list(range(i, min(i + batch_size, total_frames)))
+def batch_sequence(items: list, size: int):
+    """Yield chunks of frames for batched processing."""
+    for i in range(0, len(items), size):
+        yield items[i : i + size]
 
 if __name__ == "__main__":
-    gen = process_media("src.mp4", "out.mp4")
-    print(f"First batch: {next(gen)}")
+    print("Pipeline utility initialized.")
