@@ -1,20 +1,16 @@
-import json, sqlite3, os
-from tempfile import NamedTemporaryFile
-
-def save_json_atomic(path, data):
-    with NamedTemporaryFile('w', dir=os.path.dirname(path), delete=False) as f:
-        json.dump(data, f)
-        os.fsync(f.fileno())
-        temp_path = f.name
-    os.replace(temp_path, path)
-
-def setup_sqlite(db_path):
-    db = sqlite3.connect(db_path)
-    db.execute("PRAGMA journal_mode=WAL;")
-    db.execute("PRAGMA synchronous=NORMAL;")
-    return db
-
-def evict_cache(db, limit=1000):
-    query = "DELETE FROM cache WHERE id NOT IN (SELECT id FROM cache ORDER BY access_ts DESC LIMIT ?)"
-    db.execute(query, (limit,))
-    db.commit()
+import sqlite3, fcntl, json, collections
+class AtomicStore:
+    def __init__(self, db_path, cache_size=128):
+        self.db = sqlite3.connect(db_path)
+        self.db.execute("PRAGMA journal_mode=WAL;")
+        self.db.execute("PRAGMA synchronous=NORMAL;")
+        self.cache = collections.OrderedDict()
+        self.limit = cache_size
+    def write_atomic(self, path, data):
+        with open(path, 'w') as f:
+            fcntl.flock(f.fileno(), fcntl.LOCK_EX)
+            json.dump(data, f)
+            fcntl.flock(f.fileno(), fcntl.LOCK_UN)
+    def cache_set(self, key, value):
+        self.cache[key] = value
+        if len(self.cache) > self.limit: self.cache.popitem(last=False)
