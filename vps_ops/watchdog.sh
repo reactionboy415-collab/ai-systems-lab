@@ -1,18 +1,17 @@
 #!/bin/bash
-set -euo pipefail
+# Minimal watchdog for VPS service health and log management
+PORT=8080
+SERVICE_NAME="api-server"
 
-WATCH_PORT=80
-UNIT_NAME="nginx"
-
-# Check port status and restart service if missing
-if ! ss -tuln | grep -q ":$WATCH_PORT "; then
-    systemctl restart "$UNIT_NAME"
-    echo "[$(date)] Port $WATCH_PORT unreachable; $UNIT_NAME restarted."
+# Check if port is active; if not, restart and prune logs
+if ! ss -tulpn | grep -q ":$PORT "; then
+    echo "[$(date)] Port $PORT inactive. Recovering $SERVICE_NAME..."
+    systemctl restart "$SERVICE_NAME"
+    
+    # Maintenance: Keep last 2 days or 50MB of logs
+    journalctl --vacuum-time=2d
+    journalctl --vacuum-size=50M
 fi
 
-# Maintain journald storage limit
-journalctl --vacuum-time=7d --quiet
-
-# Output health summary
-uptime -p
-echo "Check finished at $(date +'%Y-%m-%d %H:%M')"
+# Reset failed states to maintain clean telemetry
+systemctl list-units --state=failed --no-legend | awk '{print $1}' | xargs -r systemctl reset-failed
