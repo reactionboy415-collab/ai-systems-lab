@@ -90,3 +90,4 @@
 - `2026-12-28 04:58:28 IST` **[media_pipeline]** — Logged architecture note on *FFmpeg subprocess wrappers, audio loudnorm filters, and frame batching*
 - `2026-12-29 00:10:02 IST` **[python_core]** — Logged architecture note on *Python async semaphore patterns, retry decorators, and memory-safe generators*
 - `2026-12-29 01:17:33 IST` **[storage_engine]** — Logged architecture note on *Atomic flat-file JSON locking, SQLite WAL tuning, and cache eviction*
+- `2026-12-29 02:23:57 IST` **[distributed_sys]** — Logged architecture note on *Exponential backoff with jitter, idempotency keys, and worker queues*
