@@ -1,16 +1,18 @@
-import hmac, hashlib
-from fastapi import HTTPException, Request
+import hmac, hashlib, time
+from fastapi import HTTPException
+from fastapi.responses import JSONResponse
 
-def verify_hmac(body: bytes, signature: str, secret: str):
+def api_response(data: dict, code: int = 200):
+    return JSONResponse({"status": "ok", "payload": data}, status_code=code)
+
+def validate_hmac(body: bytes, sig: str, secret: str):
     mac = hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
-    if not hmac.compare_digest(f"sha256={mac}", signature):
-        raise HTTPException(status_code=403, detail="Invalid signature")
+    if not hmac.compare_digest(mac, sig): raise HTTPException(401, "Unauthorized")
 
-def json_response(data: dict, status: str = "success"):
-    return {"status": status, "payload": data, "version": "1.0.0"}
-
-async def rate_limiter(request: Request):
-    # logic for sliding window counter via Redis
-    client_ip = request.client.host
-    if not client_ip:
-        raise HTTPException(status_code=429, detail="Too many requests")
+class SimpleLimiter:
+    def __init__(self, rpm: int): self.rpm, self.hits = rpm, {}
+    def is_allowed(self, client: str) -> bool:
+        now = time.time()
+        self.hits[client] = [t for t in self.hits.get(client, []) if t > now - 60]
+        if len(self.hits[client]) >= self.rpm: return False
+        self.hits[client].append(now); return True
