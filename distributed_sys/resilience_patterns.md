@@ -1,19 +1,17 @@
-# Resilience Patterns
-
+## Distributed Resilience: Retry Strategy
+### Exponential Backoff & Jitter
 ```python
-def execute_task(task_id, attempt=0):
-    try:
-        # Idempotency key ensures side-effects only happen once
-        key = f"idemp_{task_id}"
-        return worker_process(task_id, idempotency_key=key)
-    except RetriableError:
-        if attempt < 3:
-            # Exponential backoff (2^n) + random jitter
-            wait = (2 ** attempt) + random.random()
-            time.sleep(wait)
-            return execute_task(task_id, attempt + 1)
-        raise
+import random, time
+def execute_with_backoff(fn, attempt, max_attempts=5):
+    try: return fn()
+    except Exception:
+        if attempt >= max_attempts: raise
+        wait = random.uniform(0, min(60, 2 ** attempt))
+        time.sleep(wait)
+        return execute_with_backoff(fn, attempt + 1)
 ```
-
-- **Idempotency**: Prevents duplicate executions during retries.
-- **Jitter**: Randomizes delay to desynchronize worker traffic.
+### Idempotency Keys
+To ensure safety in worker queues, every task must be indexed by a 
+unique `idempotency_key`. Workers check the persistence layer (Redis/Postgres)
+to see if the key is 'COMPLETED' before executing logic. This allows
+aggressive retries without risking duplicate side effects.
