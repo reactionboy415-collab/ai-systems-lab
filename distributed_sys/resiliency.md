@@ -1,18 +1,17 @@
-# Distributed Resiliency Patterns
+# Resilient Task Execution
 
-### Exponential Backoff with Full Jitter
 ```python
-import random
+import random, time
 
-def get_next_delay(attempt: int, base: int = 1, cap: int = 60) -> float:
-    temp = min(cap, base * 2 ** attempt)
-    return random.uniform(0, temp)
+def worker_step(task_id, attempt=0):
+    if cache.get(f"idempotency:{task_id}"): return
+    try:
+        process_payload(task_id)
+        cache.set(f"idempotency:{task_id}", True, ttl=3600)
+    except Exception:
+        # Exponential backoff: (2^attempt) + random jitter
+        delay = min(60, (2 ** attempt))
+        jitter = random.uniform(0, delay / 2)
+        time.sleep((delay / 2) + jitter)
+        queue.enqueue(task_id, attempt + 1)
 ```
-
-### Idempotency in Worker Queues
-To prevent side-effects during retries, implement the following:
-1. Client generates a unique `idempotency_key` per request.
-2. Worker uses `SET idempotency_key {status} NX EX 86400` in Redis.
-3. If key exists and status is 'done', skip processing.
-4. If key is new, process job and update status to 'done'.
-This ensures safety even if the message is delivered multiple times.
