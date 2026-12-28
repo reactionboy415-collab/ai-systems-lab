@@ -1,18 +1,19 @@
-# Distributed Resilience
-
-To prevent thundering herds and ensure safety:
+# Resilience Patterns
 
 ```python
-def safe_retry(task_id, key, attempt=0):
-    if db.is_processed(key): return
+def execute_task(task_id, attempt=0):
     try:
-        execute_job(task_id)
-        db.mark_done(key)
+        # Idempotency key ensures side-effects only happen once
+        key = f"idemp_{task_id}"
+        return worker_process(task_id, idempotency_key=key)
     except RetriableError:
-        # Exponential backoff + jitter
-        delay = min(60, (2 ** attempt)) + random.random()
-        queue.push_delayed(task_id, delay, attempt + 1)
+        if attempt < 3:
+            # Exponential backoff (2^n) + random jitter
+            wait = (2 ** attempt) + random.random()
+            time.sleep(wait)
+            return execute_task(task_id, attempt + 1)
+        raise
 ```
 
-- **Idempotency**: Unique keys prevent duplicate execution.
-- **Jitter**: Random noise desynchronizes worker attempts.
+- **Idempotency**: Prevents duplicate executions during retries.
+- **Jitter**: Randomizes delay to desynchronize worker traffic.
