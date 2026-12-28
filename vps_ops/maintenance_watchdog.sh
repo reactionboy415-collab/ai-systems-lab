@@ -1,13 +1,19 @@
 #!/bin/bash
-# VPS Health: Monitor port 8080 and prune journal logs > 500M
-PORT=8080
-MAX_LOG_SIZE="500M"
+# Minimal VPS maintenance script
+set -euo pipefail
 
-if ! ss -tuln | grep -q ":$PORT "; then
-  echo "[$(date)] Port $PORT down. Restarting service..."
-  systemctl restart my-app.service
+# Keep journal logs under 500M
+journalctl --vacuum-size=500M
+
+# Check if critical service is listening
+TARGET_PORT=443
+if ! ss -tuln | grep -q ":$TARGET_PORT "; then
+    echo "Warning: Port $TARGET_PORT is not active." >&2
+    # systemctl restart nginx
 fi
 
-CURRENT_SIZE=$(journalctl --disk-usage | awk '{print $NF}')
-echo "Current journal size: $CURRENT_SIZE. Vacuuming to $MAX_LOG_SIZE..."
-journalctl --vacuum-size=$MAX_LOG_SIZE --quiet
+# Signal systemd watchdog if active
+if [ -n "${WATCHDOG_USEC:-}" ]; then
+    systemd-notify WATCHDOG=1
+fi
+echo "Maintenance check completed: $(date)"
