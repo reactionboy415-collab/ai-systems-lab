@@ -1,16 +1,17 @@
-import hmac, hashlib
+import hmac, hashlib, time
 from fastapi import Request, HTTPException
-from fastapi.responses import JSONResponse
 
-def wrap_response(data: dict, code: int = 200):
-    return JSONResponse(content={"status": "success", "data": data}, status_code=code)
+async def validate_webhook(request: Request, secret: str):
+    sig = request.headers.get("X-Hub-Signature-256", "")
+    body = await request.body()
+    expected = "sha256=" + hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(sig, expected):
+        raise HTTPException(status_code=403, detail="Invalid HMAC")
 
-async def validate_hmac(request: Request, secret: str):
-    signature = request.headers.get("X-Payload-Signature")
-    if not signature:
-        raise HTTPException(status_code=401, detail="Missing signature")
-    payload = await request.body()
-    expected = hmac.new(secret.encode(), payload, hashlib.sha256).hexdigest()
-    if not hmac.compare_digest(str(signature), expected):
-        raise HTTPException(status_code=403, detail="Signature mismatch")
-    return True
+def json_envelope(payload: dict, remaining: int = 100):
+    return {
+        "status": "success",
+        "ratelimit": {"remaining": remaining, "reset": 3600},
+        "data": payload,
+        "server_time": int(time.time())
+    }
