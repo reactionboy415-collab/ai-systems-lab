@@ -1,16 +1,17 @@
-import sqlite3, json, fcntl
+import sqlite3, os, json, tempfile
 
-def apply_tuning(conn):
-    conn.executescript("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;")
+class Storage:
+    def __init__(self, db_path: str):
+        self.db = sqlite3.connect(db_path, isolation_level=None)
+        self.db.executescript("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;")
 
-def atomic_write(path, delta, cache):
-    with open(path, "r+") as f:
-        fcntl.flock(f, fcntl.LOCK_EX)
-        store = json.load(f) | delta
-        f.seek(0)
-        f.truncate()
-        json.dump(store, f)
-        if len(cache) >= 128: 
+    def atomic_json(self, path: str, data: dict):
+        fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path))
+        with os.fdopen(fd, 'w') as f:
+            json.dump(data, f)
+            os.fsync(f.fileno())
+        os.replace(tmp, path)
+
+    def evict(self, cache: dict, limit: int):
+        while len(cache) > limit:
             cache.pop(next(iter(cache)))
-        cache[path] = store
-        fcntl.flock(f, fcntl.LOCK_UN)
