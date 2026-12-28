@@ -1,15 +1,20 @@
-### Reliable Worker Pattern
+# Reliable Distributed Retries
+
+To ensure reliability in distributed systems, implement these three pillars:
+1. **Exponential Backoff**: `wait = min(cap, base * 2^attempt)`
+2. **Jitter**: `sleep = (wait / 2) + random(0, wait / 2)` to desynchronize nodes.
+3. **Idempotency Keys**: Use a unique `X-Idempotency-Key` to safely retry ops.
 
 ```python
-def handle_task(task_id, attempt):
-    # Idempotency check using external state
-    if store.exists(f"idemp:{task_id}"): return
+import random, time
 
-    try:
-        api.call(task_id)
-        store.set(f"idemp:{task_id}", "done")
-    except RetriableError:
-        # Exponential Backoff with Full Jitter
-        wait = min(300, (2 ** attempt)) * random.random()
-        queue.push(task_id, attempt + 1, delay=wait)
+def execute_with_backoff(task_id, attempt, key):
+    if cache.has(key): return cache.get(key)
+    
+    wait = min(32, 1 * (2 ** attempt))
+    time.sleep((wait / 2) + random.uniform(0, wait / 2))
+    
+    result = worker_process(task_id)
+    cache.set(key, result)
+    return result
 ```
