@@ -1,15 +1,18 @@
 import subprocess
 
-def process_audio_batch(segments: list[str], target_i: float = -24.0):
-    """Applies loudnorm filter to a batch of audio segments via FFmpeg."""
-    processed_outputs = []
-    for segment in segments:
-        cmd = [
-            "ffmpeg", "-hide_banner", "-loglevel", "error",
-            "-i", segment, "-af", f"loudnorm=I={target_i}:LRA=7",
-            "-f", "wav", "pipe:1"
-        ]
-        result = subprocess.run(cmd, capture_output=True, check=False)
-        if result.returncode == 0:
-            processed_outputs.append(result.stdout)
-    return processed_outputs
+def run_loudnorm_batch(input_file: str, output_file: str, frames: int = 500):
+    """Apply EBU R128 loudnorm normalization to a specific frame batch."""
+    command = [
+        "ffmpeg", "-hide_banner", "-loglevel", "error",
+        "-i", input_file,
+        "-af", "loudnorm=I=-16:TP=-1.5:LRA=11",
+        "-frames:v", str(frames), "-y", output_file
+    ]
+    proc = subprocess.run(command, capture_output=True, text=True)
+    if proc.returncode != 0:
+        raise RuntimeError(f"FFmpeg error: {proc.stderr}")
+    return proc.returncode
+
+if __name__ == "__main__":
+    # Example usage for processing a 500-frame normalized segment
+    run_loudnorm_batch("input.mp4", "output_batch.mp4")
