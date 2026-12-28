@@ -88,3 +88,4 @@
 - `2026-12-28 03:47:34 IST` **[vps_ops]** — Logged architecture note on *Linux VPS systemd watchdog scripts, journald cleanup, and port monitoring*
 - `2026-12-28 04:09:44 IST` **[media_pipeline]** — Logged architecture note on *FFmpeg subprocess wrappers, audio loudnorm filters, and frame batching*
 - `2026-12-28 04:58:28 IST` **[media_pipeline]** — Logged architecture note on *FFmpeg subprocess wrappers, audio loudnorm filters, and frame batching*
+- `2026-12-29 00:10:02 IST` **[python_core]** — Logged architecture note on *Python async semaphore patterns, retry decorators, and memory-safe generators*
