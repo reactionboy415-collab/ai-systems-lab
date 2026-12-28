@@ -1,15 +1,17 @@
-### Distributed Reliability Patterns
+### Reliable Worker Pattern
+```go
+func Worker(tasks <-chan Task) {
+  for t := range tasks {
+    delay := 1.0
+    for i := 0; i < 5; i++ {
+      if !db.Claim(t.Key) { break } // Idempotency check
+      if err := Do(t); err == nil { break }
 
-1. **Exponential Backoff with Full Jitter**
-   Reduce network congestion using random retry delays:
-   `delay = random(0, min(cap, base * 2**attempt))`
-
-2. **Idempotency Keys**
-   Ensure side-effect operations are executed exactly once:
-   - Client attaches a unique key to each distinct request.
-   - Server persists response state against the key.
-
-3. **Worker Queues & Dead Letter Queues (DLQ)**
-   - Workers pull messages and acknowledge upon success.
-   - Unprocessable messages are moved to a DLQ after $N$ tries.
-   - Isolates "poison pill" payloads for manual intervention.
+      // Exponential backoff with jitter
+      wait := delay * (0.5 + rand.Float64())
+      time.Sleep(time.Duration(wait) * time.Second)
+      delay = math.Min(delay * 2, 60)
+    }
+  }
+}
+```
