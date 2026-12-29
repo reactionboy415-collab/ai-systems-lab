@@ -1,18 +1,23 @@
-import json, sqlite3, os
-from tempfile import NamedTemporaryFile
+import sqlite3, json, os
+from collections import OrderedDict
 
-class PersistenceManager:
-    def tune_sqlite(self, conn):
-        conn.execute("PRAGMA journal_mode=WAL;")
-        conn.execute("PRAGMA synchronous=NORMAL;")
+class StorageEngine:
+    def __init__(self, db_path, cache_limit=128):
+        self.conn = sqlite3.connect(db_path, isolation_level=None)
+        self.conn.execute("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;")
+        self.cache = OrderedDict()
+        self.limit = cache_limit
 
     def atomic_save(self, path, data):
-        tmp_dir = os.path.dirname(path)
-        with NamedTemporaryFile('w', dir=tmp_dir, delete=False) as tf:
-            json.dump(data, tf)
-            temp_path = tf.name
-        os.replace(temp_path, path)
+        tmp = f"{path}.tmp"
+        with open(tmp, 'w') as f: json.dump(data, f)
+        os.replace(tmp, path)
 
-    def evict_lru(self, cache, limit=100):
-        while len(cache) > limit:
-            cache.pop(next(iter(cache)))
+    def get_cached(self, key, loader_func):
+        if key in self.cache:
+            self.cache.move_to_end(key)
+            return self.cache[key]
+        result = loader_func()
+        if len(self.cache) >= self.limit: self.cache.popitem(last=False)
+        self.cache[key] = result
+        return result
