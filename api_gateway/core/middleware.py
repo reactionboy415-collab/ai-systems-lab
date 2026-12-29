@@ -1,17 +1,19 @@
-import hmac, hashlib
-from fastapi import HTTPException
-from fastapi.responses import JSONResponse
+import hmac, hashlib, time
+from fastapi import Header, HTTPException, Request
+from pydantic import BaseModel
 
-def verify_hmac_signature(secret: str, payload: bytes, signature: str):
-    expected = hmac.new(secret.encode(), payload, hashlib.sha256).hexdigest()
-    if not hmac.compare_digest(expected, signature):
-        raise HTTPException(status_code=401, detail="Invalid Signature")
+class APIResponse(BaseModel):
+    status: str = "success"
+    payload: dict | list
 
-def api_response(data: dict, status: int = 200):
-    return JSONResponse(content={"status": "success", "result": data}, status_code=status)
+async def verify_webhook(req: Request, x_sig: str = Header(...), secret: str = "key"):
+    body = await req.body()
+    expected = hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(expected, x_sig):
+        raise HTTPException(401, "Invalid Signature")
 
-_counters = {}
-def apply_rate_limit(client_id: str, threshold: int = 100):
-    _counters[client_id] = _counters.get(client_id, 0) + 1
-    if _counters[client_id] > threshold:
-        raise HTTPException(status_code=429, detail="Quota Exceeded")
+def check_rate_limit(identity: str, bucket: dict = {}, limit: int = 10):
+    now = time.time()
+    bucket[identity] = [t for t in bucket.get(identity, []) if t > now - 60]
+    if len(bucket[identity]) >= limit: raise HTTPException(429, "Rate Limit")
+    bucket[identity].append(now)
