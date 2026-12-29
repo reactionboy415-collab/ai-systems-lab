@@ -1,19 +1,19 @@
-import asyncio
-from typing import AsyncGenerator, Iterable
+import asyncio, functools
 
-async def safe_throttled_stream(items: Iterable[int], limit: int) -> AsyncGenerator[int, None]:
+def chunk_gen(items, size):
+    for i in range(0, len(items), size):
+        yield items[i : i + size]
+
+def with_concurrency_retry(retries=3, limit=5):
     sem = asyncio.Semaphore(limit)
-
-    async def worker(val: int, retries: int = 3) -> int:
-        async with sem:
-            for attempt in range(retries):
-                try:
-                    await asyncio.sleep(0.01)  # Simulated I/O
-                    return val * 2
-                except Exception:
-                    if attempt == retries - 1: raise
-                    await asyncio.sleep(2 ** attempt)
-
-    tasks = (worker(i) for i in items)
-    for coro in asyncio.as_completed(tasks):
-        yield await coro
+    def decorator(f):
+        @functools.wraps(f)
+        async def wrapper(*args, **kwargs):
+            async with sem:
+                for i in range(retries):
+                    try: return await f(*args, **kwargs)
+                    except Exception:
+                        if i == retries - 1: raise
+                        await asyncio.sleep(1)
+        return wrapper
+    return decorator
