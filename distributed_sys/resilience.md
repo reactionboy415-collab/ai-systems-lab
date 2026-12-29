@@ -1,18 +1,17 @@
-### Resilience Pattern: Reliable Worker
-```go
-func processTask(queue chan Task, db DB) {
-  for task := range queue {
-    if seen, _ := db.HasProcessed(task.ID); seen { continue }
-    
-    for i := 0; i < 3; i++ { // Exponential Backoff + Jitter
-      delay := (1 << i) * 100 + rand.Intn(100)
-      time.Sleep(time.Duration(delay) * time.Millisecond)
+### Distributed Resilience Patterns
 
-      if err := task.Execute(); err == nil {
-        db.MarkComplete(task.ID) // Idempotency commit
-        break
-      }
-    }
-  }
-}
+```python
+import random, time
+def safe_execute(task, key, retries=5):
+    if cache.exists(key): return cache.get(key)
+    for i in range(retries):
+        try:
+            res = task()
+            cache.set(key, res)
+            return res
+        except Exception as e:
+            if i == retries - 1: raise e
+            # Exponential backoff + Full Jitter
+            delay = random.uniform(0, (2 ** i))
+            time.sleep(delay)
 ```
