@@ -97,3 +97,4 @@
 - `2026-12-30 01:40:36 IST` **[media_pipeline]** — Logged architecture note on *FFmpeg subprocess wrappers, audio loudnorm filters, and frame batching*
 - `2026-12-30 02:41:42 IST` **[api_gateway]** — Logged architecture note on *FastAPI rate limiters, HMAC webhook validators, and JSON response wrappers*
 - `2026-12-30 03:40:28 IST` **[python_core]** — Logged architecture note on *Python async semaphore patterns, retry decorators, and memory-safe generators*
+- `2026-12-30 04:41:28 IST` **[python_core]** — Logged architecture note on *Python async semaphore patterns, retry decorators, and memory-safe generators*
