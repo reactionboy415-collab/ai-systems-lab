@@ -1,23 +1,17 @@
-import sqlite3, json, os
-from collections import OrderedDict
+import json, fcntl, sqlite3
+from contextlib import contextmanager
 
-class StorageEngine:
-    def __init__(self, db_path, cache_limit=128):
-        self.conn = sqlite3.connect(db_path, isolation_level=None)
-        self.conn.execute("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;")
-        self.cache = OrderedDict()
-        self.limit = cache_limit
+@contextmanager
+def atomic_write_json(path, data):
+    with open(path, 'w') as f:
+        fcntl.flock(f, fcntl.LOCK_EX)
+        json.dump(data, f)
+        f.flush()
+        fcntl.flock(f, fcntl.LOCK_UN)
 
-    def atomic_save(self, path, data):
-        tmp = f"{path}.tmp"
-        with open(tmp, 'w') as f: json.dump(data, f)
-        os.replace(tmp, path)
-
-    def get_cached(self, key, loader_func):
-        if key in self.cache:
-            self.cache.move_to_end(key)
-            return self.cache[key]
-        result = loader_func()
-        if len(self.cache) >= self.limit: self.cache.popitem(last=False)
-        self.cache[key] = result
-        return result
+def optimize_sqlite(db_path):
+    conn = sqlite3.connect(db_path)
+    conn.execute("PRAGMA journal_mode=WAL;")
+    conn.execute("PRAGMA synchronous=NORMAL;")
+    conn.execute("PRAGMA cache_size=-64000;")  # 64MB Cache Eviction Limit
+    return conn
