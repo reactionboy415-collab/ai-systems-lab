@@ -1,19 +1,17 @@
-### Nginx Proxy Hardening
-```nginx
-listen 443 ssl http2;
-add_header Strict-Transport-Security "max-age=63072000" always;
-add_header X-Frame-Options "DENY" always;
-add_header Content-Security-Policy "default-src 'self';" always;
-ssl_protocols TLSv1.2 TLSv1.3;
-```
-### Fail2ban Rules
-```ini
-[Definition]
-failregex = ^<HOST> -.*" (401|403|444)
+### Nginx Hardening & Fail2Ban
 
-[nginx-retry]
-enabled = true
-logpath = /var/log/nginx/access.log
-maxretry = 5
-bantime = 1h
+```nginx
+# Security Headers
+add_header Strict-Transport-Security "max-age=31536000" always;
+add_header X-Content-Type-Options "nosniff" always;
+ssl_protocols TLSv1.2 TLSv1.3;
+http2_max_concurrent_streams 128;
 ```
+
+```ini
+# fail2ban filter: /etc/fail2ban/filter.d/nginx-hard.conf
+[Definition]
+failregex = ^<HOST> -.*"(GET|POST) .* HTTP/.*" (444|403)
+```
+
+Apply with: `nginx -t && systemctl reload nginx fail2ban`
