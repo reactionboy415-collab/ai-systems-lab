@@ -1,19 +1,17 @@
 #!/bin/bash
-# Minimal VPS maintenance script
+# VPS maintenance: Cleanup logs and monitor critical ports
 set -euo pipefail
 
-# Keep journal logs under 500M
-journalctl --vacuum-size=500M
+echo "--- Housekeeping: journalctl ---"
+journalctl --vacuum-size=100M
 
-# Check if critical service is listening
-TARGET_PORT=443
-if ! ss -tuln | grep -q ":$TARGET_PORT "; then
-    echo "Warning: Port $TARGET_PORT is not active." >&2
-    # systemctl restart nginx
-fi
+CHECK_PORT=80
+SERVICE_NAME="nginx"
 
-# Signal systemd watchdog if active
-if [ -n "${WATCHDOG_USEC:-}" ]; then
-    systemd-notify WATCHDOG=1
+echo "--- Watchdog: Port $CHECK_PORT ---"
+if ! ss -tuln | grep -q ":$CHECK_PORT "; then
+  echo "[$(date)] Port $CHECK_PORT down. Restarting $SERVICE_NAME..."
+  systemctl restart "$SERVICE_NAME"
+else
+  echo "[$(date)] Port $CHECK_PORT is active. System healthy."
 fi
-echo "Maintenance check completed: $(date)"
