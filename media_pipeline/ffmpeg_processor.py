@@ -1,17 +1,17 @@
 import subprocess
 
-def normalize_audio(src, dst):
-    """Applies EBU R128 normalization via FFmpeg."""
-    cmd = ["ffmpeg", "-i", src, "-af", "loudnorm", "-c:v", "copy", dst, "-y"]
-    return subprocess.run(cmd, check=True)
+def process_batch(input_files, output_dir):
+    """Applies loudnorm filter to batches of media via subprocess."""
+    base_cmd = ["ffmpeg", "-y", "-i"]
+    filters = ["-af", "loudnorm=I=-16:TP=-1.5:LRA=11"]
+    
+    for i, path in enumerate(input_files):
+        out = f"{output_dir}/norm_{i}.mp4"
+        cmd = base_cmd + [path] + filters + [out]
+        try:
+            subprocess.run(cmd, check=True, capture_output=True)
+        except subprocess.CalledProcessError as e:
+            print(f"Failed {path}: {e.stderr.decode()}")
 
-def batch_frames(iterator, n=16):
-    """Yields fixed-size chunks from a frame stream."""
-    chunk = []
-    for item in iterator:
-        chunk.append(item)
-        if len(chunk) == n:
-            yield chunk
-            chunk = []
-    if chunk:
-        yield chunk
+if __name__ == "__main__":
+    process_batch(["input.mp4"], "./output")
