@@ -1,17 +1,19 @@
-import sqlite3, json, os
+import sqlite3, json, fcntl
+from functools import lru_cache
 
-class StorageCore:
-    def __init__(self, db_path=":memory:"):
-        self.db = sqlite3.connect(db_path, isolation_level=None)
-        self.db.execute("PRAGMA journal_mode=WAL;")
-        self.db.execute("PRAGMA synchronous=NORMAL;")
+def init_db(path: str):
+    db = sqlite3.connect(path)
+    db.execute("PRAGMA journal_mode=WAL;")
+    db.execute("PRAGMA synchronous=NORMAL;")
+    return db
 
-    def atomic_json_write(self, path, data):
-        tmp_path = f"{path}.tmp"
-        with open(tmp_path, 'w') as f:
-            json.dump(data, f)
-        os.replace(tmp_path, path)
+@lru_cache(maxsize=1024)
+def fetch_evictable(db, query):
+    return db.execute(query).fetchall()
 
-    def apply_eviction(self, cache, limit=1000):
-        while len(cache) > limit:
-            cache.pop(next(iter(cache)))
+def atomic_save(path: str, data: dict):
+    with open(path, 'w') as f:
+        fcntl.flock(f, fcntl.LOCK_EX)
+        json.dump(data, f)
+        f.flush()
+        fcntl.flock(f, fcntl.LOCK_UN)
