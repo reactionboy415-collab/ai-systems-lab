@@ -1,17 +1,16 @@
 import subprocess
 
-def run_media_pipeline(input_file, output_img, target_db=-16):
-    """Executes FFmpeg with integrated loudnorm and frame sampling."""
-    audio_filter = f"loudnorm=I={target_db}:TP=-1.5:LRA=11"
-    video_filter = "fps=1/5,scale=1280:-1"
+def process_media_pipeline(input_path, output_path, frames, size=64):
+    """Normalizes audio and batches frames for efficient piping."""
+    cmd = ["ffmpeg", "-i", input_path, "-af", "loudnorm=I=-16:TP=-1.5:LRA=11", "-y", output_path]
     
-    cmd = [
-        "ffmpeg", "-hide_banner", "-loglevel", "error",
-        "-i", input_file, "-af", audio_filter,
-        "-vf", video_filter, "-f", "image2", "-vframes", "10", output_img
-    ]
+    def frame_batcher(data, batch_size):
+        for i in range(0, len(data), batch_size):
+            yield data[i : i + batch_size]
+
+    # Execute ffmpeg audio normalization
+    res = subprocess.run(cmd, capture_output=True, check=True)
     
-    process = subprocess.run(cmd, capture_output=True, text=True)
-    if process.returncode != 0:
-        raise RuntimeError(f"FFmpeg pipeline error: {process.stderr}")
-    return process.stdout
+    # Batch processed frames
+    for batch in frame_batcher(frames, size):
+        yield batch
