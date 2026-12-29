@@ -1,17 +1,19 @@
 import subprocess
 
-def process_batch(input_files, output_dir):
-    """Applies loudnorm filter to batches of media via subprocess."""
-    base_cmd = ["ffmpeg", "-y", "-i"]
-    filters = ["-af", "loudnorm=I=-16:TP=-1.5:LRA=11"]
-    
-    for i, path in enumerate(input_files):
-        out = f"{output_dir}/norm_{i}.mp4"
-        cmd = base_cmd + [path] + filters + [out]
-        try:
-            subprocess.run(cmd, check=True, capture_output=True)
-        except subprocess.CalledProcessError as e:
-            print(f"Failed {path}: {e.stderr.decode()}")
+def run_media_pipeline(src, dest, batch=30):
+    """Processes audio via loudnorm and batches frames via select filter."""
+    cmd = [
+        "ffmpeg", "-i", src,
+        "-af", "loudnorm=I=-16:TP=-1.5:LRA=11",
+        "-vf", f"select='not(mod(n,{batch}))'",
+        "-vsync", "vfr", dest, "-y"
+    ]
+    try:
+        res = subprocess.run(cmd, capture_output=True, check=True)
+        return res.stdout
+    except subprocess.CalledProcessError as err:
+        print(f"FFmpeg Error: {err.stderr.decode()}")
+        raise
 
 if __name__ == "__main__":
-    process_batch(["input.mp4"], "./output")
+    run_media_pipeline("input.mp4", "output.mp4")
