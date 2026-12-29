@@ -1,17 +1,17 @@
 #!/bin/bash
-# VPS Health Watchdog: Cleanup logs and monitor critical ports/services
-SERVICES=("ssh" "nginx" "docker")
-CHECK_PORT=80
+# Maintenance: Rotate journald logs to reclaim space
+journalctl --vacuum-time=2d
 
-echo "[$(date)] Starting maintenance check..."
-journalctl --vacuum-time=2d --vacuum-size=100M
+# Configuration: Service and target port
+TARGET_PORT=443
+SERVICE_NAME="nginx"
 
-for svc in "${SERVICES[@]}"; do
-    systemctl is-active --quiet "$svc" || (echo "Restarting $svc..." && systemctl restart "$svc")
-done
-
-if ! ss -tuln | grep -q ":$CHECK_PORT "; then
-    echo "Warning: Port $CHECK_PORT unreachable. Reloading web server..."
-    systemctl reload nginx
+# Monitor: Check if the specific port is listening
+if ! ss -tunlp | grep -q ":$TARGET_PORT "; then
+    echo "$(date): Port $TARGET_PORT is down. Attempting recovery..."
+    systemctl restart "$SERVICE_NAME"
+    
+    # Verify recovery status
+    sleep 2
+    systemctl is-active --quiet "$SERVICE_NAME" || echo "Critical: Failed to restart $SERVICE_NAME"
 fi
-echo "[$(date)] System health check completed."
