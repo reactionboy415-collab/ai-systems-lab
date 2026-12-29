@@ -95,3 +95,4 @@
 - `2026-12-30 00:10:02 IST` **[vps_ops]** — Logged architecture note on *Linux VPS systemd watchdog scripts, journald cleanup, and port monitoring*
 - `2026-12-30 01:04:39 IST` **[distributed_sys]** — Logged architecture note on *Exponential backoff with jitter, idempotency keys, and worker queues*
 - `2026-12-30 01:40:36 IST` **[media_pipeline]** — Logged architecture note on *FFmpeg subprocess wrappers, audio loudnorm filters, and frame batching*
+- `2026-12-30 02:41:42 IST` **[api_gateway]** — Logged architecture note on *FastAPI rate limiters, HMAC webhook validators, and JSON response wrappers*
