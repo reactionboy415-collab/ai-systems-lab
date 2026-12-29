@@ -1,17 +1,15 @@
-### Distributed Resiliency Pattern
+# Distributed Reliability Patterns
+
+Resilience in worker queues requires:
+- **Exponential Backoff**: `min(cap, base * 2^attempt)`
+- **Full Jitter**: `random(0, backoff)` to prevent thundering herds.
+- **Idempotency**: Use a unique key to prevent duplicate execution.
 
 ```python
-def execute_with_backoff(task_id, attempt=0):
-    if cache.exists(f"idempotency:{task_id}"): return
-
-    try:
-        process_task(task_id)
-        cache.set(f"idempotency:{task_id}", True, expire=86400)
-    except Exception as e:
-        if attempt > 5: raise e
-        
-        # Exponential backoff (2^n) + jitter
-        delay = (2 ** attempt) + random.random()
-        time.sleep(delay)
-        return execute_with_backoff(task_id, attempt + 1)
+import random, time
+def safe_retry(attempt, key):
+    if not cache.set(key, "proc", nx=True): return
+    delay = min(60, (2 ** attempt))
+    time.sleep(random.uniform(0, delay))
+    # execute_task()
 ```
