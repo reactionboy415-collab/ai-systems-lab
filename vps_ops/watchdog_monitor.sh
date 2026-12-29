@@ -1,20 +1,18 @@
 #!/bin/bash
-# VPS Maintenance: Journal cleanup & Port Watchdog
-set -euo pipefail
+TARGET_PORT=8080
+JOURNAL_LIMIT="200M"
 
-echo "[$(date)] Running VPS maintenance pulse..."
+# Port Health Check
+if ! ss -tulpn | grep -q ":$TARGET_PORT "; then
+    systemctl restart application.service
+    echo "Service recovery initiated for port $TARGET_PORT"
+fi
 
-# Keep only last 2 days of logs to preserve disk space
-journalctl --vacuum-time=2d
+# Storage Maintenance
+LOG_PERCENT=$(df /var/log --output=pcent | tail -1 | tr -dc '0-9')
+if [ "$LOG_PERCENT" -ge 90 ]; then
+    journalctl --vacuum-size=$JOURNAL_LIMIT
+fi
 
-# Monitor critical ports and attempt service recovery
-for port in 80 443; do
-  if ! ss -tuln | grep -q ":$port "; then
-    echo "Warning: Port $port is unreachable. Restarting nginx..."
-    systemctl restart nginx || true
-  fi
-done
-
-# Signal systemd watchdog if running as a managed service
-systemd-notify --status="Health check passed" --ready
-echo "Maintenance cycle complete."
+# Systemd Watchdog Pulse
+systemd-notify WATCHDOG=1
