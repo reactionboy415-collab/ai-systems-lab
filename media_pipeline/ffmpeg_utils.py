@@ -1,16 +1,19 @@
 import subprocess
 
-def process_media_pipeline(input_path, output_path, frames, size=64):
-    """Normalizes audio and batches frames for efficient piping."""
-    cmd = ["ffmpeg", "-i", input_path, "-af", "loudnorm=I=-16:TP=-1.5:LRA=11", "-y", output_path]
-    
-    def frame_batcher(data, batch_size):
-        for i in range(0, len(data), batch_size):
-            yield data[i : i + batch_size]
+def process_audio_batch(input_files, target_lufs=-16.0):
+    """Normalizes audio batches using FFmpeg loudnorm filter."""
+    results = []
+    # Chunk input files into batches of 5 for throughput control
+    batches = [input_files[i:i + 5] for i in range(0, len(input_files), 5)]
+    for batch in batches:
+        for file in batch:
+            cmd = [
+                "ffmpeg", "-i", file, "-af", f"loudnorm=I={target_lufs}",
+                "-f", "flac", "pipe:1"
+            ]
+            proc = subprocess.run(cmd, capture_output=True, check=True)
+            results.append(proc.stdout)
+    return results
 
-    # Execute ffmpeg audio normalization
-    res = subprocess.run(cmd, capture_output=True, check=True)
-    
-    # Batch processed frames
-    for batch in frame_batcher(frames, size):
-        yield batch
+if __name__ == "__main__":
+    print("Audio processing pipeline ready.")
