@@ -1,17 +1,15 @@
 import subprocess
 
-def process_audio_batch(input_paths, target_lufs=-16.0):
-    """Normalizes audio batches using FFmpeg loudnorm filters."""
-    batch_size = 4
-    for i in range(0, len(input_paths), batch_size):
-        batch = input_paths[i:i + batch_size]
-        for file_path in batch:
-            args = [
-                "ffmpeg", "-y", "-i", file_path,
-                "-af", f"loudnorm=I={target_lufs}:LRA=11:TP=-1.5",
-                "-ar", "44100", f"out_{file_path}"
-            ]
-            subprocess.run(args, check=True, capture_output=True)
+def process_audio_batch(files, target_lufs=-16.0):
+    """Applies loudnorm filter to a batch of audio files."""
+    for src, dst in files:
+        cmd = [
+            "ffmpeg", "-y", "-i", src,
+            "-af", f"loudnorm=I={target_lufs}:TP=-1.5",
+            "-c:a", "pcm_s16le", dst
+        ]
+        subprocess.run(cmd, check=True, capture_output=True)
 
 if __name__ == "__main__":
-    process_audio_batch(["clip1.wav", "clip2.wav"])
+    tasks = [("in1.wav", "out1.wav"), ("in2.wav", "out2.wav")]
+    process_audio_batch(tasks)
