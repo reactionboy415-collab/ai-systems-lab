@@ -1,17 +1,18 @@
-### Resilient Async Processing
-To ensure system stability during failures, implement these three mechanics:
+### Reliability in Distributed Queues
 
-1. **Idempotency Keys**: Use a unique `X-Idempotency-Key` to ensure a task is processed exactly once, even if the worker fails to acknowledge and the queue redelivers the message.
-2. **Exponential Backoff**: Increase delay exponentially ($2^{retry}$) to give downstream services time to recover from pressure.
-3. **Jitter**: Introduce randomness to the sleep interval to prevent synchronized retry spikes.
+To prevent cascading failures and ensure consistency, use these patterns:
 
-```python
-import random, time
-
-def execute_with_backoff(task, attempt, base=1, max_delay=30):
-    # Full Jitter implementation
-    sleep_limit = min(max_delay, base * (2 ** attempt))
-    sleep_time = random.uniform(0, sleep_limit)
-    time.sleep(sleep_time)
-    return task.run()
+```go
+func processWithRetry(key string, task Task) {
+    for i := 0; i < 5; i++ {
+        // Exponential backoff with random jitter
+        delay := time.Duration(math.Pow(2, float64(i))) * time.Second
+        jitter := time.Duration(rand.Intn(1000)) * time.Millisecond
+        
+        if err := queue.Push(key, task); err == nil { return }
+        time.Sleep(delay + jitter)
+    }
+}
 ```
+1. **Idempotency Keys**: Use unique hashes to prevent duplicate processing.
+2. **Jitter**: Adds entropy to backoff to avoid the thundering herd effect.
