@@ -1,17 +1,19 @@
 #!/bin/bash
+# Standard VPS maintenance and watchdog script
 set -euo pipefail
 
-PORT=${1:-443}
-SERVICE="nginx"
+PORT=8080
+VACUUM_TIME="2d"
 
-# Vacuum journald logs older than 2 days
-journalctl --vacuum-time=2d
+# 1. Optimize disk space by pruning system logs
+journalctl --vacuum-time="${VACUUM_TIME}" >/dev/null 2>&1
 
-# Monitor port and restart service if down
-if ! ss -tuln | grep -q ":$PORT "; then
-  echo "[$(date)] Port $PORT offline; restarting $SERVICE"
-  systemctl restart "$SERVICE"
+# 2. Verify critical service availability via port check
+if ! ss -tulpn | grep -q ":${PORT} "; then
+    echo "Error: Service on port ${PORT} is unreachable." >&2
+    exit 1
 fi
 
-# Signal systemd watchdog if running as Type=notify
-[[ -v NOTIFY_SOCKET ]] && systemd-notify WATCHDOG=1
+# 3. Notify systemd that service is healthy
+systemd-notify WATCHDOG=1
+echo "Maintenance and health check completed at $(date)"
