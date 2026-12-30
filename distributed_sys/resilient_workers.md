@@ -1,19 +1,16 @@
-### Distributed Reliability Pattern
-
+### Resilient Task Pattern
 ```python
 import time, random
-
-def process_task(task, idempotency_key, attempt=0):
-    if cache.exists(idempotency_key): return  # Prevent duplicate side-effects
-
-    try:
-        result = task.execute()
-        cache.store(idempotency_key, result)
-    except RetriableError:
-        # Exponential backoff with jitter: (2^attempt) + random(0, 1)
-        wait_time = min(32, (2 ** attempt)) + random.random()
-        time.sleep(wait_time)
-        return process_task(task, idempotency_key, attempt + 1)
+def process(task, key, attempt=0):
+  if cache.has(key): return
+  try:
+    res = execute(task)
+    cache.set(key, True)
+    return res
+  except Exception:
+    if attempt > 4: raise
+    # Exponential Backoff + Jitter
+    wait = (2**attempt) + random.random()
+    time.sleep(wait)
+    return process(task, key, attempt + 1)
 ```
-This pattern ensures that worker queues do not overwhelm downstream services
-during recovery while maintaining strict exactly-once execution logic.
