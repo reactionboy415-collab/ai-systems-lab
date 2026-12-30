@@ -1,19 +1,18 @@
-### Nginx Security Hardening
+# Nginx H2 Hardening & Fail2Ban
 
-#### TLS & HTTP/2 Config
+## TLS & Security Headers
 ```nginx
-ssl_protocols TLSv1.3;
-ssl_prefer_server_ciphers off;
+ssl_protocols TLSv1.2 TLSv1.3;
+ssl_prefer_server_ciphers on;
 add_header Strict-Transport-Security "max-age=63072000" always;
 add_header X-Frame-Options DENY;
-http2_max_concurrent_streams 128;
-limit_req_zone $binary_remote_addr zone=one:10m rate=10r/s;
+add_header X-Content-Type-Options nosniff;
+http2 on;
 ```
 
-#### Fail2Ban Filter (`nginx-auth.conf`)
+## Fail2Ban Filter
 ```ini
 [Definition]
-failregex = ^<HOST> -.*"(GET|POST|HEAD).*" (444|403|400)
-ignoreregex = 
-# Usage: fail2ban-client set nginx-jail addline failregex
+failregex = ^<HOST>.*"(GET|POST).*" (401|403|444)
+ignoreregex =
 ```
