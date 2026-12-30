@@ -1,17 +1,17 @@
-### Resilient Worker Pattern
-Implement exponential backoff with full jitter to prevent retry storms:
+# Resilient Retry Patterns
+- **Idempotency**: Ensures exactly-once processing using unique keys.
+- **Jitter**: Prevents synchronized retries by adding randomness.
 
 ```python
-import random, time
+import random
 
-def execute_with_retry(task_id, idempotency_key, attempt=0):
+def process_with_retry(task):
+    if not redis.setnx(task.idempotency_key, "working"): return
     try:
-        # Check idempotency_key in Redis/DB before processing
-        process_task(task_id, idempotency_key)
-    except TransientError:
-        # Full Jitter: sleep = random_between(0, min(cap, base * 2**attempt))
-        wait = random.uniform(0, min(30, 2 ** attempt))
-        time.sleep(wait)
-        execute_with_retry(task_id, idempotency_key, attempt + 1)
+        run_job(task)
+    except Exception:
+        # Exponential backoff with Full Jitter
+        delay = random.uniform(0, min(300, 1 * (2 ** task.attempt)))
+        queue.enqueue(task, countdown=delay)
+        redis.delete(task.idempotency_key)
 ```
-This pattern ensures workers avoid service exhaustion and side effects remain idempotent.
