@@ -1,15 +1,17 @@
 import subprocess
 
-def process_audio_batch(files, target_lufs=-16.0):
-    """Applies loudnorm filter to a batch of audio files."""
-    for src, dst in files:
-        cmd = [
-            "ffmpeg", "-y", "-i", src,
-            "-af", f"loudnorm=I={target_lufs}:TP=-1.5",
-            "-c:a", "pcm_s16le", dst
-        ]
-        subprocess.run(cmd, check=True, capture_output=True)
-
-if __name__ == "__main__":
-    tasks = [("in1.wav", "out1.wav"), ("in2.wav", "out2.wav")]
-    process_audio_batch(tasks)
+def stream_normalized_audio(input_uri: str, chunk_size: int = 8192):
+    """Applies loudnorm filter and yields batched raw audio frames."""
+    cmd = [
+        "ffmpeg", "-i", input_uri, "-vn",
+        "-af", "loudnorm=I=-16:TP=-1.5:LRA=11",
+        "-f", "f32le", "-acodec", "pcm_f32le", "-"
+    ]
+    with subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) as proc:
+        while True:
+            batch = proc.stdout.read(chunk_size)
+            if not batch:
+                break
+            yield batch
+        if proc.wait() != 0:
+            raise RuntimeError(f"FFmpeg failed with code {proc.returncode}")
