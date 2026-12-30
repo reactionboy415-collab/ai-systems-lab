@@ -1,17 +1,20 @@
-import hmac, hashlib, time
-from fastapi import Request, HTTPException, status
+import hmac, hashlib
+from fastapi import Request, HTTPException
 from fastapi.responses import JSONResponse
 
-def api_response(data: any, code: int = 200) -> JSONResponse:
-    return JSONResponse({"status": "ok" if code < 400 else "error", "payload": data}, code)
+def api_response(data: dict, code: int = 200):
+    return JSONResponse({"status": "ok", "payload": data}, status_code=code)
 
-async def validate_hmac(req: Request, secret: str):
+async def verify_webhook(req: Request, key: str):
     sig = req.headers.get("X-Signature")
     body = await req.body()
-    h = hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
-    if not sig or not hmac.compare_digest(sig, h):
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid signature")
+    mac = hmac.new(key.encode(), body, hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(sig or "", mac): raise HTTPException(401)
 
-def rate_limit_check(client_id: str, limit: int = 100):
-    # Placeholder for Redis-backed sliding window logic
-    pass
+class RateLimit:
+    def __init__(self, limit=100):
+        self.limits = {}
+        self.max = limit
+    def hit(self, ip: str):
+        self.limits[ip] = self.limits.get(ip, 0) + 1
+        if self.limits[ip] > self.max: raise HTTPException(429)
