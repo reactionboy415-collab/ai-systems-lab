@@ -1,17 +1,19 @@
-import json, os, sqlite3
-from tempfile import NamedTemporaryFile
+import sqlite3, json, os, tempfile
 
-class AtomicStore:
-    def __init__(self, db_path):
-        self.conn = sqlite3.connect(db_path, isolation_level=None)
-        self.conn.execute("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;")
+class StorageEngine:
+    def __init__(self, db_path="data.db"):
+        self.db = sqlite3.connect(db_path)
+        self.db.execute("PRAGMA journal_mode=WAL;")
+        self.db.execute("PRAGMA synchronous=NORMAL;")
+        self.cache = {}
 
-    def safe_json_write(self, path, data):
-        with NamedTemporaryFile('w', dir=os.path.dirname(path), delete=False) as f:
-            json.dump(data, f)
-            tmp = f.name
-        os.replace(tmp, path)
+    def atomic_write_json(self, data, filepath):
+        """Write JSON using os.replace for atomicity."""
+        dir_name = os.path.dirname(os.path.abspath(filepath))
+        with tempfile.NamedTemporaryFile('w', dir=dir_name, delete=False) as tf:
+            json.dump(data, tf)
+            temp_path = tf.name
+        os.replace(temp_path, filepath)
 
-    def lru_evict(self, cache, max_size):
-        while len(cache) > max_size:
-            cache.pop(next(iter(cache)))
+    def evict_cache(self, key):
+        return self.cache.pop(key, None)
