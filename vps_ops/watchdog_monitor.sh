@@ -1,18 +1,16 @@
 #!/bin/bash
-TARGET_PORT=8080
-JOURNAL_LIMIT="200M"
+SERVICE_NAME="nginx"
+MONITOR_PORT=80
+LOG_RETENTION="2d"
 
-# Port Health Check
-if ! ss -tulpn | grep -q ":$TARGET_PORT "; then
-    systemctl restart application.service
-    echo "Service recovery initiated for port $TARGET_PORT"
+# Perform journald maintenance to prevent disk pressure
+journalctl --vacuum-time="$LOG_RETENTION" --quiet
+
+# Verify if service port is actively listening
+if ! ss -tuln | grep -q ":$MONITOR_PORT "; then
+  echo "[$(date)] Port $MONITOR_PORT down. Restarting $SERVICE_NAME..."
+  systemctl restart "$SERVICE_NAME"
 fi
 
-# Storage Maintenance
-LOG_PERCENT=$(df /var/log --output=pcent | tail -1 | tr -dc '0-9')
-if [ "$LOG_PERCENT" -ge 90 ]; then
-    journalctl --vacuum-size=$JOURNAL_LIMIT
-fi
-
-# Systemd Watchdog Pulse
-systemd-notify WATCHDOG=1
+# Exit with service status for systemd timer integration
+systemctl is-active --quiet "$SERVICE_NAME" && exit 0 || exit 1
