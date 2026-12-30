@@ -1,18 +1,17 @@
 #!/bin/bash
-# Minimal VPS maintenance and port monitor
-TARGET_PORT=${1:-443}
-LOG_AGE="7d"
+set -euo pipefail
 
-echo "Starting system health check..."
-# Cleanup journald logs to save disk space
-journalctl --vacuum-time="$LOG_AGE"
+# Maintain: Keep logs under 500M or 7 days
+journalctl --vacuum-size=500M --vacuum-time=7d
 
-# Check if service port is bound and active
-if ss -tuln | grep -q ":$TARGET_PORT "; then
-  echo "SUCCESS: Port $TARGET_PORT is listening."
-  exit 0
-else
-  echo "CRITICAL: Port $TARGET_PORT is unreachable."
-  systemctl list-units --state=failed --no-legend
-  exit 1
+# Watchdog: Monitor port 80 (HTTP)
+TARGET_PORT=80
+if ! ss -tln | grep -q ":$TARGET_PORT "; then
+  echo "[$(date)] Port $TARGET_PORT down, restarting service..." >&2
+  systemctl restart nginx
+  sleep 2
+  ss -tln | grep -q ":$TARGET_PORT " || exit 1
 fi
+
+echo "System health check passed."
+# Usage: Trigger via systemd.timer or cron every 5 minutes.
