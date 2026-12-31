@@ -1,17 +1,20 @@
 #!/bin/bash
-# VPS maintenance: Cleanup logs and monitor critical ports
+# VPS Maintenance: Journal cleanup and Port Watchdog
 set -euo pipefail
 
-echo "--- Housekeeping: journalctl ---"
-journalctl --vacuum-size=100M
+echo "--- Starting VPS Health Check ---"
+# Cleanup logs older than 2 days to prevent disk pressure
+journalctl --vacuum-time=2d
 
-CHECK_PORT=80
+# Monitor critical service port (e.g., Web Server)
+TARGET_PORT=80
 SERVICE_NAME="nginx"
 
-echo "--- Watchdog: Port $CHECK_PORT ---"
-if ! ss -tuln | grep -q ":$CHECK_PORT "; then
-  echo "[$(date)] Port $CHECK_PORT down. Restarting $SERVICE_NAME..."
-  systemctl restart "$SERVICE_NAME"
+if ! ss -tulpn | grep -q ":$TARGET_PORT "; then
+    echo "CRITICAL: Port $TARGET_PORT is down. Attempting recovery..."
+    systemctl restart "$SERVICE_NAME"
 else
-  echo "[$(date)] Port $CHECK_PORT is active. System healthy."
+    echo "OK: Port $TARGET_PORT is active."
 fi
+
+echo "--- Maintenance Complete ---"
