@@ -1,17 +1,17 @@
 import subprocess
 
-def apply_loudnorm(src: str, dst: str):
-    """Normalize audio levels using FFmpeg loudnorm filter."""
-    cmd = [
-        "ffmpeg", "-i", src, "-af", "loudnorm=I=-24:LRA=7:tp=-2",
-        "-c:a", "libopus", "-b:a", "128k", dst, "-y"
+def process_audio_stream(input_file, batch_size=4096):
+    """Applies loudnorm filter and yields batched audio frames."""
+    args = [
+        "ffmpeg", "-i", input_file, "-af", "loudnorm=I=-16:TP=-1.5:LRA=11",
+        "-f", "s16le", "-acodec", "pcm_s16le", "pipe:1"
     ]
-    return subprocess.run(cmd, check=True, capture_output=True)
-
-def batch_sequence(items: list, size: int):
-    """Yield chunks of frames for batched processing."""
-    for i in range(0, len(items), size):
-        yield items[i : i + size]
-
-if __name__ == "__main__":
-    print("Pipeline utility initialized.")
+    process = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    try:
+        while True:
+            batch = process.stdout.read(batch_size)
+            if not batch:
+                break
+            yield batch
+    finally:
+        process.terminate()
