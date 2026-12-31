@@ -1,18 +1,18 @@
-import asyncio
-from functools import wraps
-def retry(n=3):
+import asyncio, functools
+
+def retry(retries=3):
     def decorator(f):
-        @wraps(f)
-        async def wrapper(*args, **kwargs):
-            for i in range(n):
-                try: return await f(*args, **kwargs)
-                except Exception:
-                    if i == n - 1: raise
-                    await asyncio.sleep(0.1)
+        @functools.wraps(f)
+        async def wrapper(*a, **k):
+            for i in range(retries):
+                try: return await f(*a, **k)
+                except Exception as e:
+                    if i == retries - 1: raise e
         return wrapper
     return decorator
-async def safe_gen(items, limit=5):
+
+async def stream_safe(items, limit=5):
     sem = asyncio.Semaphore(limit)
-    async def work(x): return x
     for item in items:
-        async with sem: yield await retry()(work)(item)
+        async with sem:
+            yield item
