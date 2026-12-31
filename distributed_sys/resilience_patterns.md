@@ -1,17 +1,17 @@
-## Distributed Resilience: Retry Strategy
-### Exponential Backoff & Jitter
+### Reliable Task Pattern
 ```python
-import random, time
-def execute_with_backoff(fn, attempt, max_attempts=5):
-    try: return fn()
-    except Exception:
-        if attempt >= max_attempts: raise
-        wait = random.uniform(0, min(60, 2 ** attempt))
-        time.sleep(wait)
-        return execute_with_backoff(fn, attempt + 1)
+def process_task(key, fn, retries=5):
+    if kv_store.get(f"idemp:{key}"): return "Success"
+    
+    for i in range(retries):
+        try:
+            res = fn()
+            kv_store.set(f"idemp:{key}", "done", ttl=3600)
+            return res
+        except TransientError:
+            # Full Jitter: sleep = random(0, base * 2^i)
+            sleep_time = random.uniform(0, min(30, 2 ** i))
+            time.sleep(sleep_time)
+            
+    raise ProcessingError("Max retries reached")
 ```
-### Idempotency Keys
-To ensure safety in worker queues, every task must be indexed by a 
-unique `idempotency_key`. Workers check the persistence layer (Redis/Postgres)
-to see if the key is 'COMPLETED' before executing logic. This allows
-aggressive retries without risking duplicate side effects.
