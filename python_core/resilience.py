@@ -1,19 +1,19 @@
-import asyncio
-from functools import wraps
+import asyncio, functools
 
-def retry(n=3):
-    def dec(f):
-        @wraps(f)
-        async def wrp(*a, **k):
-            for i in range(n):
-                try: return await f(*a, **k)
-                except Exception:
-                    if i == n - 1: raise
-                    await asyncio.sleep(0.1 * (i + 1))
-        return wrp
-    return dec
+def async_retry(attempts: int = 3):
+    def decorator(func):
+        @functools.wraps(func)
+        async def wrapper(*args, **kwargs):
+            for i in range(attempts):
+                try: return await func(*args, **kwargs)
+                except Exception: 
+                    if i == attempts - 1: raise
+        return wrapper
+    return decorator
 
-async def memory_safe_gen(src, limit=10):
+async def throttled_gen(items, limit: int):
     sem = asyncio.Semaphore(limit)
-    for item in src:
-        async with sem: yield item
+    async def worker(item):
+        async with sem: return item
+    for item in items:
+        yield await worker(item)
