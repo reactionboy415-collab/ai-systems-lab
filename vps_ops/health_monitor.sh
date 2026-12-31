@@ -1,19 +1,17 @@
 #!/bin/bash
-# VPS Ops: Journal cleanup and Port Watchdog
-PORT=8080
-SERVICE="web-app"
+# VPS Health Monitor: Watchdog + Log Management
+TARGET_PORT=443
+SERVICE_NAME="nginx"
 
-echo "[$(date)] Starting maintenance..."
-
-# Vacuum journal logs older than 3 days
-journalctl --vacuum-time=3d
-
-# Check if port is listening via socket statistics
-if ! ss -tulpn | grep -q ":$PORT "; then
-  echo "Port $PORT not found. Restarting $SERVICE..."
-  systemctl restart "$SERVICE"
-else
-  echo "Service $SERVICE is healthy."
+# 1. Port Monitoring Watchdog
+if ! ss -tln | grep -q ":$TARGET_PORT "; then
+  echo "[$(date)] Port $TARGET_PORT down. Restarting $SERVICE_NAME..."
+  systemctl restart "$SERVICE_NAME"
 fi
 
-echo "Maintenance task completed."
+# 2. Journald Log Cleanup (Retention: 2 days)
+journalctl --vacuum-time=2d --quiet
+
+# 3. Resource Snapshot
+free -h >> /var/log/vps_usage.log
+uptime >> /var/log/vps_usage.log
