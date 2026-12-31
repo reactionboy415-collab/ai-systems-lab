@@ -1,19 +1,16 @@
-import asyncio, functools
+import asyncio
+from typing import AsyncGenerator, Iterable, Any
 
-def retry(retries=3):
-    def decorator(f):
-        @functools.wraps(f)
-        async def wrapper(*a, **kw):
-            for i in range(retries):
-                try: return await f(*a, **kw)
-                except Exception as e:
-                    if i == retries - 1: raise e
-                    await asyncio.sleep(0.1)
-        return wrapper
-    return decorator
-
-async def semaphore_generator(items, limit=5):
+async def bounded_stream(items: Iterable[Any], limit: int) -> AsyncGenerator[Any, None]:
+    """Yields processed items with a semaphore to prevent memory exhaustion."""
     sem = asyncio.Semaphore(limit)
-    for item in items:
+
+    async def process(item: Any) -> Any:
         async with sem:
-            yield item
+            await asyncio.sleep(0.05)  # Simulate non-blocking I/O
+            return f"processed_{item}"
+
+    for item in items:
+        yield await process(item)
+
+# Usage: async for res in bounded_stream(range(100), 5): print(res)
