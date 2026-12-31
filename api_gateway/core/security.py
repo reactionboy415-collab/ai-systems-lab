@@ -1,17 +1,17 @@
 import hmac, hashlib
-from fastapi import Request, HTTPException, status
-from typing import Any, Dict, Optional
+from fastapi import Request, HTTPException
+from fastapi.responses import JSONResponse
 
-async def validate_hmac(request: Request, secret: str, signature: str):
-    """Validate payload integrity using HMAC-SHA256 signature."""
-    body = await request.body()
-    mac = hmac.new(secret.encode(), body, hashlib.sha256)
-    if not hmac.compare_digest(mac.hexdigest(), signature):
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED)
+def api_response(data: any, code: int = 200) -> JSONResponse:
+    return JSONResponse({"status": "success", "data": data}, status_code=code)
 
-def json_envelope(data: Any, meta: Optional[Dict] = None) -> Dict[str, Any]:
-    """Standardize API response structure for downstream clients."""
-    return {"status": "success", "data": data, "meta": meta or {}}
+def verify_hmac(body: bytes, secret: str, signature: str):
+    expected = hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(expected, signature):
+        raise HTTPException(status_code=403, detail="Invalid HMAC signature")
 
-# Architectural Note: Used in tandem with RateLimitMiddleware
-# to protect sensitive webhook ingestion points.
+async def simple_rate_limiter(request: Request, store: dict):
+    client_ip = request.client.host
+    store[client_ip] = store.get(client_ip, 0) + 1
+    if store[client_ip] > 60:
+        raise HTTPException(status_code=429, detail="Rate limit exceeded")
