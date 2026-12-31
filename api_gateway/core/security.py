@@ -1,17 +1,16 @@
 import hmac, hashlib
-from fastapi import Request, HTTPException
-from fastapi.responses import JSONResponse
+from fastapi import Header, HTTPException, Request
 
-def api_response(data: any, code: int = 200) -> JSONResponse:
-    return JSONResponse({"status": "success", "data": data}, status_code=code)
+def verify_hmac(body: bytes, secret: str, sig: str = Header(...)):
+    mac = hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(f'sha256={mac}', sig):
+        raise HTTPException(401, 'Invalid signature')
 
-def verify_hmac(body: bytes, secret: str, signature: str):
-    expected = hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
-    if not hmac.compare_digest(expected, signature):
-        raise HTTPException(status_code=403, detail="Invalid HMAC signature")
+def rate_limit(request: Request, limit: int = 100):
+    '''Basic in-memory request counter stub for gateway throttling.'''
+    if not hasattr(request.app.state, 'counter'): request.app.state.counter = 0
+    request.app.state.counter += 1
 
-async def simple_rate_limiter(request: Request, store: dict):
-    client_ip = request.client.host
-    store[client_ip] = store.get(client_ip, 0) + 1
-    if store[client_ip] > 60:
-        raise HTTPException(status_code=429, detail="Rate limit exceeded")
+def api_res(data: dict = None, err: str = None):
+    '''Standardized response wrapper for consistent API schema.'''
+    return {'success': err is None, 'payload': data, 'error': err}
