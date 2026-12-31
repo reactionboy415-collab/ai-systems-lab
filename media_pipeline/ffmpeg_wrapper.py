@@ -1,16 +1,15 @@
 import subprocess
 
-def process_media(input_path, output_path, batch_size=32):
-    """Applies loudnorm filter and handles frame batching via FFmpeg wrapper."""
-    cmd = [
-        "ffmpeg", "-i", input_path,
-        "-af", "loudnorm=I=-16:TP=-1.5:LRA=11",
-        "-f", "mp4", "-movflags", "+faststart",
-        "-frames:v", str(batch_size),
-        output_path, "-y"
-    ]
-    return subprocess.run(cmd, capture_output=True, check=True)
+def apply_loudnorm_in_batches(src: str, dst: str, batch_count: int = 4):
+    """Processes audio through loudnorm filter using frame-based batching."""
+    filter_str = "loudnorm=I=-16:TP=-1.5:LRA=11"
+    for i in range(batch_count):
+        cmd = [
+            "ffmpeg", "-hide_banner", "-i", src,
+            "-af", filter_str, "-ss", str(i * 10),
+            "-t", "10", "-y", f"{dst}_part_{i}.wav"
+        ]
+        subprocess.run(cmd, check=True, capture_output=True)
 
 if __name__ == "__main__":
-    # Example: normalize audio and limit frame extraction for batching
-    process_media("input.mp4", "output_norm.mp4")
+    apply_loudnorm_in_batches("input.mp4", "output")
