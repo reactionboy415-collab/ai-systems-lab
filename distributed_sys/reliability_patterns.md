@@ -1,18 +1,17 @@
-### Reliability in Distributed Queues
+### Distributed Reliability Patterns
+To prevent cascading failures and ensure consistency:
 
-To prevent cascading failures and ensure consistency, use these patterns:
+**Exponential Backoff & Jitter**
+`sleep_time = min(cap, base * 2**attempt) + random_jitter`
+This reduces pressure on downstream services during outages.
 
-```go
-func processWithRetry(key string, task Task) {
-    for i := 0; i < 5; i++ {
-        // Exponential backoff with random jitter
-        delay := time.Duration(math.Pow(2, float64(i))) * time.Second
-        jitter := time.Duration(rand.Intn(1000)) * time.Millisecond
-        
-        if err := queue.Push(key, task); err == nil { return }
-        time.Sleep(delay + jitter)
-    }
-}
-```
-1. **Idempotency Keys**: Use unique hashes to prevent duplicate processing.
-2. **Jitter**: Adds entropy to backoff to avoid the thundering herd effect.
+**Idempotency Keys**
+Clients must provide a unique `X-Idempotency-Key` header.
+Servers check the key in a distributed cache before execution
+to prevent duplicate processing of the same request.
+
+**Worker Queue Strategy**
+1. Producer generates a unique job ID.
+2. Worker claims job using an atomic database 'lock'.
+3. Job results are cached using the ID to handle retries.
+4. Worker acknowledges the task after persistence.
