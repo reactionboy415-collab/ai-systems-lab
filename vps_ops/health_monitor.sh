@@ -1,17 +1,18 @@
 #!/bin/bash
-# VPS Health Monitor: Watchdog + Log Management
-TARGET_PORT=443
-SERVICE_NAME="nginx"
+# Senior Systems Architect VPS Maintenance Script
+MONITOR_PORT=${1:-8080}
+LOG_LIMIT="500M"
 
-# 1. Port Monitoring Watchdog
-if ! ss -tln | grep -q ":$TARGET_PORT "; then
-  echo "[$(date)] Port $TARGET_PORT down. Restarting $SERVICE_NAME..."
-  systemctl restart "$SERVICE_NAME"
+# 1. Port Monitoring and Watchdog
+if ! ss -tulpn | grep -q ":$MONITOR_PORT "; then
+    echo "[$(date)] Port $MONITOR_PORT unreachable. Attempting recovery..."
+    systemctl restart target-app.service
 fi
 
-# 2. Journald Log Cleanup (Retention: 2 days)
-journalctl --vacuum-time=2d --quiet
+# 2. Journald Maintenance
+echo "Executing journald vacuum (Retention: $LOG_LIMIT)..."
+journalctl --vacuum-size=$LOG_LIMIT
 
-# 3. Resource Snapshot
-free -h >> /var/log/vps_usage.log
-uptime >> /var/log/vps_usage.log
+# 3. Resource Summary
+uptime | awk '{print "Load Average: " $10 $11 $12}'
+df -h / | awk 'NR==2 {print "Storage Usage: " $5}'
