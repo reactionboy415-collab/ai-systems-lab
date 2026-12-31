@@ -1,17 +1,17 @@
-import sqlite3, json, fcntl, time
+import sqlite3, fcntl, json
 
-def setup_storage(db_path, json_path):
-    # SQLite WAL tuning and file-system atomicity
-    db = sqlite3.connect(db_path)
-    db.executescript("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;")
-    def atomic_write(data):
-        with open(json_path, 'w') as f:
-            fcntl.flock(f, fcntl.LOCK_EX)
-            json.dump(data, f)
-            fcntl.flock(f, fcntl.LOCK_UN)
+def tune_sqlite(conn):
+    conn.execute("PRAGMA journal_mode=WAL;")
+    conn.execute("PRAGMA synchronous=NORMAL;")
+    conn.execute("PRAGMA cache_size=-64000;")
 
-    def evict_cache(cache, ttl_sec):
-        now = time.time()
-        return {k: v for k, v in cache.items() if now - v['t'] < ttl_sec}
+def atomic_write(path, data):
+    with open(path, 'w') as f:
+        fcntl.flock(f, fcntl.LOCK_EX)
+        json.dump(data, f)
+        f.flush()
+        fcntl.flock(f, fcntl.LOCK_UN)
 
-    return db, atomic_write, evict_cache
+def evict_lru(cache, limit=500):
+    while len(cache) > limit:
+        cache.pop(next(iter(cache)))
