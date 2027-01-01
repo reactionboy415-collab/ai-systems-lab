@@ -1,16 +1,22 @@
-### Nginx Hardening & Fail2Ban
+### Nginx Security Hardening
 
 ```nginx
-# /etc/nginx/conf.d/security.conf
-ssl_protocols TLSv1.2 TLSv1.3;
-ssl_prefer_server_ciphers on;
-add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
-add_header X-Frame-Options DENY;
-add_header X-Content-Type-Options nosniff;
-http2_max_concurrent_streams 128;
+server {
+    listen 443 ssl http2;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    add_header Strict-Transport-Security "max-age=63072000" always;
+    add_header X-Frame-Options "DENY";
+    add_header Content-Security-Policy "default-src 'self';";
 
-# /etc/fail2ban/filter.d/nginx-badbots.conf
+    location / {
+        proxy_pass http://upstream_service;
+        proxy_set_header X-Real-IP $remote_addr;
+    }
+}
+```
+
+**Fail2Ban Filter (`nginx-dos.conf`):**
+```ini
 [Definition]
-failregex = ^<HOST> -.*"GET .* HTTP/.*" (403|444|400)
-ignoreregex =
+failregex = ^<HOST>.*"(GET|POST).*" (400|403|444)
 ```
