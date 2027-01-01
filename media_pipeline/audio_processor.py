@@ -1,17 +1,17 @@
 import subprocess
 
-def run_loudnorm(input_path: str, output_path: str, batch_size: int = 50):
-    """Processes audio through loudnorm filter with batch logging."""
-    ffmpeg_cmd = [
-        "ffmpeg", "-i", input_path,
-        "-af", "loudnorm=I=-16:LRA=11:TP=-1.5",
-        "-ar", "48000", "-y", output_path
-    ]
-    # Batching logic for high-throughput frame processing
-    for start_idx in range(0, 1000, batch_size):
-        print(f"Processing frame batch at offset: {start_idx}")
+def apply_loudnorm(input_path: str, output_path: str):
+    """Apply EBU R128 normalization via FFmpeg subprocess."""
+    cmd = ["ffmpeg", "-i", input_path, "-af", "loudnorm=I=-16:TP=-1.5", output_path]
+    subprocess.run(cmd, check=True, capture_output=True)
 
-    result = subprocess.run(ffmpeg_cmd, capture_output=True, text=True)
-    if result.returncode != 0:
-        raise RuntimeError(f"FFmpeg failed: {result.stderr}")
-    return result
+def batch_frames(stream, batch_size: int = 16):
+    """Yield batches of frames from an input generator."""
+    batch = []
+    for frame in stream:
+        batch.append(frame)
+        if len(batch) == batch_size:
+            yield batch
+            batch = []
+    if batch:
+        yield batch
