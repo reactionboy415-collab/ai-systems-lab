@@ -1,16 +1,21 @@
 #!/bin/bash
-# VPS Maintenance: Watchdog and Log Management
-PORT=${1:-80}
-MAX_LOG_SIZE="100M"
+# VPS Maintenance: Log cleanup and service port watchdog
+set -euo pipefail
 
-echo "[$(date)] Initiating health check on port $PORT..."
+LOG_RETAIN_DAYS="2d"
+MONITOR_PORT=443
 
-if ! ss -tuln | grep -q ":$PORT "; then
-    echo "Alert: Port $PORT unreachable. Restarting services..."
-    systemctl restart nginx || echo "Service recovery failed."
+echo "[$(date)] Starting maintenance..."
+
+echo "Cleaning journald logs older than $LOG_RETAIN_DAYS..."
+journalctl --vacuum-time="$LOG_RETAIN_DAYS"
+
+echo "Checking status of port $MONITOR_PORT..."
+if ! ss -tulpn | grep -q ":$MONITOR_PORT "; then
+  echo "CRITICAL: Port $MONITOR_PORT is down!"
+  # systemctl restart nginx
+else
+  echo "OK: Port $MONITOR_PORT is reachable."
 fi
 
-# Prevent disk exhaustion by clearing old logs
-journalctl --vacuum-size=$MAX_LOG_SIZE --quiet
-
-echo "Maintenance cycle finished."
+free -h | awk '/^Mem:/ {print "RAM Usage: " $3 "/" $2}'
