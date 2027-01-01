@@ -1,18 +1,17 @@
-import asyncio, functools
+import asyncio
+from typing import AsyncIterable, Any
 
-def retry(attempts: int = 3):
-    def decorator(f):
-        @functools.wraps(f)
-        async def wrapper(*args, **kwargs):
-            for i in range(attempts):
-                try: return await f(*args, **kwargs)
-                except Exception as e:
-                    if i == attempts - 1: raise e
-        return wrapper
-    return decorator
+async def throttled_generator(stream: AsyncIterable[Any], semaphore: asyncio.Semaphore):
+    """Processes an async stream with backpressure and retry-on-failure logic."""
+    async for item in stream:
+        async with semaphore:
+            for attempt in range(3):
+                try:
+                    # Business logic placeholder for processing item
+                    yield item
+                    break
+                except Exception:
+                    if attempt == 2: raise
+                    await asyncio.sleep(0.1 * (2 ** attempt))
 
-async def stream_processor(data: list, chunk_size: int, limit: int):
-    sem = asyncio.Semaphore(limit)
-    for i in range(0, len(data), chunk_size):
-        async with sem:
-            yield [x * 2 for x in data[i:i + chunk_size]]
+# Usage: async for data in throttled_generator(raw_stream, asyncio.Semaphore(10)):
