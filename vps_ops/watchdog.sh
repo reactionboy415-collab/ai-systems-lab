@@ -1,17 +1,18 @@
 #!/bin/bash
-# VPS Maintenance: Monitor port 8080 and manage journald logs
-PORT=8080
-SERVICE="web-app"
-THRESHOLD=85
+# VPS Watchdog: log cleanup and port monitoring
+set -euo pipefail
 
-# Cleanup logs if disk usage is high
-USAGE=$(df / | awk 'NR==2 {print $5}' | tr -d '%')
-if [ "$USAGE" -gt "$THRESHOLD" ]; then
-    journalctl --vacuum-size=50M
-fi
+LOG_MAX="500M"
+PORT=443
+SVC="nginx"
 
-# Restart service if port is unreachable
-if ! ss -tulpn | grep -q ":$PORT "; then
-    systemctl restart "$SERVICE"
-    logger "Watchdog: $SERVICE restarted due to port $PORT failure"
+# Maintain journald size to prevent disk pressure
+journalctl --vacuum-size="$LOG_MAX"
+
+# Check port liveness using socket statistics
+if ! ss -Hltn | grep -q ":$PORT "; then
+  echo "[$(date)] Port $PORT down. Restarting $SVC..."
+  systemctl restart "$SVC"
+else
+  echo "[$(date)] Health check passed for port $PORT."
 fi
