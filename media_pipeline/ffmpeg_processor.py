@@ -1,18 +1,16 @@
 import subprocess
 
-def stream_batches(input_uri, batch_size=32, width=224, height=224):
-    """Stream normalized audio and batched frames via FFmpeg pipe."""
-    filters = "loudnorm=I=-16:TP=-1.5:LRA=11"
+def process_batch(input_path, output_path, batch_size=32):
+    """Wraps FFmpeg to normalize audio levels and batch video frames."""
     cmd = [
-        "ffmpeg", "-i", input_uri, "-af", filters,
-        "-f", "image2pipe", "-pix_fmt", "rgb24", "-vcodec", "rawvideo", "-"
+        'ffmpeg', '-i', input_path,
+        '-af', 'loudnorm=I=-16:TP=-1.5:LRA=11',
+        '-vf', f'select=not(mod(n,{batch_size}))',
+        '-vsync', 'vfr',
+        '-y', output_path
     ]
-    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, bufsize=10**8)
-    stride = batch_size * width * height * 3
-    try:
-        while True:
-            data = proc.stdout.read(stride)
-            if not data: break
-            yield data
-    finally:
-        proc.kill()
+    return subprocess.run(cmd, check=True, capture_output=True)
+
+if __name__ == "__main__":
+    # Example usage: extract frames every 32 frames with loudnorm
+    process_batch("input.mp4", "output_normalized.mp4")
