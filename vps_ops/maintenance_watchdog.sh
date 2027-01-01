@@ -1,20 +1,17 @@
 #!/bin/bash
-# VPS Maintenance: Journal cleanup and Port Watchdog
-set -euo pipefail
+# Core VPS maintenance script for port monitoring and log hygiene
+CHECK_PORT=443
+MAX_LOG_SIZE="300M"
 
-echo "--- Starting VPS Health Check ---"
-# Cleanup logs older than 2 days to prevent disk pressure
-journalctl --vacuum-time=2d
-
-# Monitor critical service port (e.g., Web Server)
-TARGET_PORT=80
-SERVICE_NAME="nginx"
-
-if ! ss -tulpn | grep -q ":$TARGET_PORT "; then
-    echo "CRITICAL: Port $TARGET_PORT is down. Attempting recovery..."
-    systemctl restart "$SERVICE_NAME"
-else
-    echo "OK: Port $TARGET_PORT is active."
+# 1. Verify service availability via network port
+if ! ss -tuln | grep -q ":$CHECK_PORT "; then
+  echo "[$(date)] Port $CHECK_PORT not found. Restarting service..."
+  systemctl restart nginx
 fi
 
-echo "--- Maintenance Complete ---"
+# 2. Prevent journald from consuming excessive disk space
+echo "Vacuuming system logs older than 7 days..."
+journalctl --vacuum-time=7d
+journalctl --vacuum-size=$MAX_LOG_SIZE
+
+echo "VPS maintenance task completed."
