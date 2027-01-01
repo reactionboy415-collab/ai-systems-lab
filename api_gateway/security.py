@@ -1,18 +1,15 @@
+import hmac, hashlib
 from fastapi import Request, HTTPException, status
-import hmac, hashlib, time
 
-class GatewaySecurity:
-    @staticmethod
-    async def validate_hmac(request: Request, secret: str):
-        sig = request.headers.get("X-Signature-256", "")
-        body = await request.body()
-        expected = hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
-        if not hmac.compare_digest(expected, sig):
-            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED)
+async def validate_hmac(request: Request, secret: str, header: str = "X-Signature"):
+    signature = request.headers.get(header)
+    if not signature:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED)
+    
+    body = await request.body()
+    expected = hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(signature, expected):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN)
 
-    @staticmethod
-    def wrap(data: any, limit: int = 60):
-        return {"status": "success", "data": data, "limit": limit, "ts": time.time()}
-
-    async def check_rate(self, client_id: str):
-        return True # Placeholder for Redis-based rate limiting logic
+def api_response(data: any, code: int = 200) -> dict:
+    return {"status": "ok" if code < 400 else "error", "payload": data, "code": code}
