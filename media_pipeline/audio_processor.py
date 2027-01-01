@@ -1,16 +1,14 @@
 import subprocess
 
-def process_audio(input_path: str, output_path: str):
-    """Apply EBU R128 loudnorm filter via FFmpeg subprocess."""
-    cmd = ["ffmpeg", "-y", "-i", input_path, "-af", "loudnorm=I=-23:TP=-1:LRA=7", output_path]
-    return subprocess.run(cmd, capture_output=True, check=True)
-
-def get_frame_batches(frames: list, size: int):
-    """Generator to yield fixed-size chunks of video frames."""
-    for i in range(0, len(frames), size):
-        yield frames[i : i + size]
+def process_audio_batch(files: list, lufs: float = -16.0):
+    """Execute FFmpeg loudnorm normalization on a batch of audio files."""
+    processed_data = []
+    for src in files:
+        args = ["ffmpeg", "-i", src, "-af", f"loudnorm=I={lufs}", "-f", "wav", "-"]
+        proc = subprocess.run(args, capture_output=True, check=True)
+        processed_data.append(proc.stdout)
+    return processed_data
 
 if __name__ == "__main__":
-    sample_frames = [f"frame_{i}.png" for i in range(100)]
-    batches = list(get_frame_batches(sample_frames, 24))
-    print(f"Generated {len(batches)} batches for processing.")
+    # Example usage for batch normalization pipeline
+    print(f"Normalized {len(process_audio_batch([]))} audio segments.")
