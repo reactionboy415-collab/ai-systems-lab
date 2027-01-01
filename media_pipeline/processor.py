@@ -1,17 +1,18 @@
 import subprocess
 
-def process_audio_stream(input_file, batch_size=4096):
-    """Applies loudnorm filter and yields batched audio frames."""
-    args = [
-        "ffmpeg", "-i", input_file, "-af", "loudnorm=I=-16:TP=-1.5:LRA=11",
-        "-f", "s16le", "-acodec", "pcm_s16le", "pipe:1"
-    ]
-    process = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
-    try:
-        while True:
-            batch = process.stdout.read(batch_size)
-            if not batch:
-                break
-            yield batch
-    finally:
-        process.terminate()
+class MediaProcessor:
+    def apply_loudnorm(self, src: str, dst: str):
+        """Applies EBU R128 normalization via FFmpeg subprocess."""
+        cmd = [
+            "ffmpeg", "-i", src, "-af",
+            "loudnorm=I=-16:TP=-1.5:LRA=11", "-y", dst
+        ]
+        return subprocess.run(cmd, capture_output=True, check=True)
+
+    def run_batch(self, tasks: list[dict]):
+        """Executes a batch of normalization tasks sequentially."""
+        results = []
+        for task in tasks:
+            proc = self.apply_loudnorm(task['in'], task['out'])
+            results.append(proc.returncode)
+        return results
