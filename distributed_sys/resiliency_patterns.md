@@ -1,17 +1,19 @@
-// ProcessTask handles queue messages with backoff and idempotency
-func ProcessTask(db *DB, queue *Queue, task Task) {
-    if !db.ClaimIdempotencyKey(task.ID) { return } // Already processed
+# Distributed Reliability Patterns
 
-    for i := 0; i < MaxRetries; i++ {
-        err := execute(task)
-        if err == nil {
-            db.MarkSuccess(task.ID)
-            return
-        }
-        // Exponential backoff with full jitter
-        delay := min(MaxDelay, (1 << i) * BaseDelay)
-        jitter := rand.Intn(delay)
-        time.Sleep(time.Duration(jitter) * time.Millisecond)
-    }
-    queue.MoveToDeadLetterQueue(task)
-}
+To prevent thundering herds and ensure exact-once processing:
+
+```python
+def process_with_retry(task, key, attempt=0):
+    if cache.exists(key): return
+    try:
+        # Execute core logic and commit idempotency key
+        execute(task)
+        cache.set(key, "PROCESSED", ttl=86400)
+    except TransientError:
+        if attempt < 5:
+            # Exponential backoff with full jitter
+            delay = (2 ** attempt) * random.random()
+            time.sleep(delay)
+            return process_with_retry(task, key, attempt + 1)
+        raise Failure("Max retries reached")
+```
