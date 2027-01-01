@@ -1,19 +1,15 @@
-### Nginx Security Hardening
+### Nginx Proxy Hardening & Fail2Ban Rules
+
 ```nginx
-server {
-    listen 443 ssl http2;
-    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
-    add_header X-Frame-Options DENY;
-    ssl_protocols TLSv1.2 TLSv1.3;
-    ssl_ciphers ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256;
-}
-```
-### Fail2Ban Filter
-```ini
-[nginx-hardening]
-enabled = true
-filter = nginx-botsearch
-logpath = /var/log/nginx/error.log
-maxretry = 3
-findtime = 600
+# /etc/nginx/conf.d/security.conf
+http2 on;
+ssl_protocols TLSv1.3;
+add_header Strict-Transport-Security "max-age=31536000" always;
+add_header X-Frame-Options DENY;
+add_header X-Content-Type-Options nosniff;
+
+# /etc/fail2ban/filter.d/nginx-proxy.conf
+[Definition]
+failregex = ^<HOST> - .* "(GET|POST) .*" (401|403|444)
+ignoreregex =
 ```
