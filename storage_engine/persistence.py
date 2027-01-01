@@ -1,17 +1,18 @@
-import sqlite3, fcntl, json
+import json, os, sqlite3
+from tempfile import NamedTemporaryFile
 
-def tune_sqlite(conn):
-    conn.execute("PRAGMA journal_mode=WAL;")
-    conn.execute("PRAGMA synchronous=NORMAL;")
-    conn.execute("PRAGMA cache_size=-64000;")
+def atomic_save(path, data):
+    with NamedTemporaryFile('w', dir=os.path.dirname(path), delete=False) as f:
+        json.dump(data, f); os.fsync(f.fileno())
+    os.replace(f.name, path)
 
-def atomic_write(path, data):
-    with open(path, 'w') as f:
-        fcntl.flock(f, fcntl.LOCK_EX)
-        json.dump(data, f)
-        f.flush()
-        fcntl.flock(f, fcntl.LOCK_UN)
+def tune_db(conn):
+    conn.executescript("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;")
 
-def evict_lru(cache, limit=500):
-    while len(cache) > limit:
-        cache.pop(next(iter(cache)))
+class VolatileCache:
+    def __init__(self, size=100):
+        self.data = {}
+        self.size = size
+    def push(self, k, v):
+        if len(self.data) >= self.size: self.data.pop(next(iter(self.data)))
+        self.data[k] = v
