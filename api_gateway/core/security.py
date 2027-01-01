@@ -1,16 +1,15 @@
 import hmac, hashlib
-from fastapi import Header, HTTPException, Request
+from fastapi import Request, HTTPException
 
-def verify_hmac(body: bytes, secret: str, sig: str = Header(...)):
+async def validate_hmac(request: Request, secret: str):
+    signature = request.headers.get("X-Signature")
+    if not signature:
+        raise HTTPException(status_code=401, detail="Missing signature")
+    body = await request.body()
     mac = hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
-    if not hmac.compare_digest(f'sha256={mac}', sig):
-        raise HTTPException(401, 'Invalid signature')
+    if not hmac.compare_digest(mac, signature):
+        raise HTTPException(status_code=401, detail="Invalid signature")
 
-def rate_limit(request: Request, limit: int = 100):
-    '''Basic in-memory request counter stub for gateway throttling.'''
-    if not hasattr(request.app.state, 'counter'): request.app.state.counter = 0
-    request.app.state.counter += 1
-
-def api_res(data: dict = None, err: str = None):
-    '''Standardized response wrapper for consistent API schema.'''
-    return {'success': err is None, 'payload': data, 'error': err}
+def wrap_response(data: any, code: int = 200, meta: dict = None):
+    status = "success" if code < 400 else "error"
+    return {"status": status, "payload": data, "meta": meta or {}}
