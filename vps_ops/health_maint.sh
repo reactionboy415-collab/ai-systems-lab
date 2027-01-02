@@ -1,17 +1,16 @@
 #!/bin/bash
-# VPS Health & Maintenance Script
-set -euo pipefail
+# VPS Health: Monitors port 443 and clears old journal logs
+PORT=443
+SERVICE="nginx"
 
-CHECK_PORT=${1:-80}
-MAX_LOG_AGE="2d"
+# Keep journald size in check (last 2 days only)
+journalctl --vacuum-time=2d > /dev/null 2>&1
 
-echo "[$(date)] Pruning journald logs..."
-journalctl --vacuum-time="$MAX_LOG_AGE" --quiet
-
-echo "[$(date)] Verifying port $CHECK_PORT..."
-if ! ss -lnt | grep -q ":$CHECK_PORT "; then
-    echo "Error: Port $CHECK_PORT is not listening." >&2
-    exit 1
+# Verify port is listening and notify systemd
+if ss -tuln | grep -q ":$PORT "; then
+  systemd-notify WATCHDOG=1
+  echo "Service $SERVICE is healthy on $PORT"
+else
+  echo "Service $SERVICE port $PORT not found, restarting..."
+  systemctl restart "$SERVICE"
 fi
-
-echo "Health check passed."
