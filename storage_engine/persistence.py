@@ -1,18 +1,17 @@
-import json, os, sqlite3
-from tempfile import NamedTemporaryFile
+import sqlite3, fcntl, json
 
-def atomic_save(path, data):
-    with NamedTemporaryFile('w', dir=os.path.dirname(path), delete=False) as f:
-        json.dump(data, f); os.fsync(f.fileno())
-    os.replace(f.name, path)
+class AtomicEngine:
+    def __init__(self, db_path):
+        self.db = sqlite3.connect(db_path)
+        self.db.execute("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;")
+        self.cache = {}
 
-def tune_db(conn):
-    conn.executescript("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;")
+    def write_json(self, path, data):
+        with open(path, 'w') as f:
+            fcntl.flock(f, fcntl.LOCK_EX)
+            json.dump(data, f)
+            fcntl.flock(f, fcntl.LOCK_UN)
 
-class VolatileCache:
-    def __init__(self, size=100):
-        self.data = {}
-        self.size = size
-    def push(self, k, v):
-        if len(self.data) >= self.size: self.data.pop(next(iter(self.data)))
-        self.data[k] = v
+    def cached_get(self, key, limit=100):
+        if len(self.cache) >= limit: self.cache.pop(next(iter(self.cache)))
+        return self.cache.get(key)
