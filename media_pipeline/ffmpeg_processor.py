@@ -1,17 +1,20 @@
 import subprocess
-from itertools import islice
 
-def process_media(input_path, batch_size=30):
-    """Wraps FFmpeg for EBU R128 normalization and frame batching."""
-    f_str = "loudnorm=I=-16:TP=-1.5:LRA=11"
-    cmd = ["ffmpeg", "-i", input_path, "-af", f_str, "-f", "rawvideo", "-"]
+def process_media(input_path: str, output_path: str, batch_size: int = 60):
+    # loudnorm parameters: Integrated=-16, True Peak=-1.5, LRA=11
+    audio_filter = "loudnorm=I=-16:TP=-1.5:LRA=11"
+    video_filter = f"select='not(mod(n,{batch_size}))'"
+    
+    cmd = [
+        "ffmpeg", "-y", "-i", input_path,
+        "-af", audio_filter,
+        "-vf", f"{video_filter},setpts=N/FRAME_RATE/TB",
+        "-c:v", "libx264", "-crf", "23", output_path
+    ]
+    
+    result = subprocess.run(cmd, capture_output=True, text=True)
+    if result.returncode != 0:
+        raise RuntimeError(f"FFmpeg failed: {result.stderr}")
 
-    with subprocess.Popen(cmd, stdout=subprocess.PIPE) as proc:
-        while True:
-            # Batch reads for optimized IO/inference throughput
-            chunk = list(islice(proc.stdout, batch_size))
-            if not chunk:
-                break
-            yield chunk
-
-# Example usage: frames = list(process_media("input.mp4"))
+if __name__ == "__main__":
+    process_media("input.mp4", "output_processed.mp4")
