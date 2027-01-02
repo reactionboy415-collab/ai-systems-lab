@@ -1,14 +1,18 @@
-### Nginx Hardening & Fail2Ban
+# Nginx H2 Hardening
 ```nginx
-server {
-    listen 443 ssl http2;
-    ssl_protocols TLSv1.2 TLSv1.3;
-    add_header Strict-Transport-Security "max-age=63072000" always;
-    add_header X-Frame-Options DENY;
-    location / {
-        proxy_pass http://app_server;
-    }
-}
+http2_max_concurrent_streams 128;
+add_header Strict-Transport-Security "max-age=31536000" always;
+add_header X-Frame-Options DENY;
+ssl_protocols TLSv1.2 TLSv1.3;
+ssl_prefer_server_ciphers on;
+
+# Fail2Ban Jail Configuration
+[nginx-dos]
+enabled = true
+port = http,https
+filter = nginx-limit-req
+logpath = /var/log/nginx/error.log
+maxretry = 5
+bantime = 3600
+findtime = 600
 ```
-**Fail2Ban Filter**
-`failregex = ^<HOST> -.*" (400|403|444)`
