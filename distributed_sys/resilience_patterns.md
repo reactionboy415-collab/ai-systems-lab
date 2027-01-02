@@ -1,19 +1,19 @@
-```python
-import time, random, uuid
+### Distributed Resilience Patterns
 
-def execute_with_retry(task_queue, process_func):
-    """Executes tasks with exponential backoff, jitter, and idempotency."""
-    while not task_queue.empty():
-        task = task_queue.get()
-        key = task.get('idempotency_key', str(uuid.uuid4()))
-        
-        for attempt in range(1, 6):
-            try:
-                return process_func(task, key)
-            except Exception as e:
-                if attempt == 5: raise e
-                # Exponential backoff: 2^attempt + full jitter
-                delay = (2 ** attempt) + random.random()
-                print(f"Retry {attempt} for {key} in {delay:.2f}s")
-                time.sleep(delay)
+```javascript
+async function safeExecute(task, key, attempt = 0) {
+  const MAX_RETRIES = 5;
+  const BASE_DELAY = 100;
+
+  try {
+    return await queue.process(key, task.action);
+  } catch (err) {
+    if (attempt >= MAX_RETRIES) throw err;
+
+    const delay = Math.random() * (BASE_DELAY * 2 ** attempt);
+    await new Promise(res => setTimeout(res, delay));
+
+    return safeExecute(task, key, attempt + 1);
+  }
+}
 ```
