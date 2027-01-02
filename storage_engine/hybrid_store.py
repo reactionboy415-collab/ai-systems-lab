@@ -1,19 +1,18 @@
-import sqlite3, json, os
-from functools import lru_cache
+import json, sqlite3, fcntl, collections
 
 class HybridEngine:
-    def __init__(self, db_path="cache.db"):
-        self.db = sqlite3.connect(db_path, isolation_level=None)
+    def __init__(self, path, limit=100):
+        self.db = sqlite3.connect(path, isolation_level=None)
         self.db.execute("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;")
-
-    @lru_cache(maxsize=512)
-    def get_cached_query(self, sql, params=()):
-        return self.db.execute(sql, params).fetchone()
+        self.cache, self.limit = collections.OrderedDict(), limit
 
     def atomic_write(self, path, data):
-        tmp = f"{path}.tmp"
-        with open(tmp, 'w') as f: json.dump(data, f)
-        os.replace(tmp, path)
+        with open(path, 'w') as f:
+            fcntl.flock(f, fcntl.LOCK_EX)
+            json.dump(data, f)
+            fcntl.flock(f, fcntl.LOCK_UN)
 
-    def clear_cache(self): 
-        self.get_cached_query.cache_clear()
+    def cache_set(self, k, v):
+        if len(self.cache) >= self.limit: 
+            self.cache.popitem(last=False)
+        self.cache[k] = v
