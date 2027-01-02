@@ -1,19 +1,18 @@
-### Distributed Resilience Patterns
+### Resilient Worker Implementation
 
-```javascript
-async function safeExecute(task, key, attempt = 0) {
-  const MAX_RETRIES = 5;
-  const BASE_DELAY = 100;
+```python
+def process_task(task, attempt=0):
+    # 1. Idempotency Check: prevent duplicate execution
+    if cache.has(task.idempotency_key):
+        return "ALREADY_PROCESSED"
 
-  try {
-    return await queue.process(key, task.action);
-  } catch (err) {
-    if (attempt >= MAX_RETRIES) throw err;
-
-    const delay = Math.random() * (BASE_DELAY * 2 ** attempt);
-    await new Promise(res => setTimeout(res, delay));
-
-    return safeExecute(task, key, attempt + 1);
-  }
-}
+    try:
+        result = execute_business_logic(task)
+        cache.set(task.idempotency_key, "SUCCESS", ttl=86400)
+        return result
+    except TransientError:
+        # 2. Exponential Backoff with Jitter
+        wait = min(300, (2 ** attempt) + random.uniform(0, 1))
+        queue.enqueue(task, delay=wait, attempt=attempt + 1)
+        return "RETRY_SCHEDULED"
 ```
