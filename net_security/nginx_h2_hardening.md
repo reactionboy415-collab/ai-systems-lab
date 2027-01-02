@@ -1,19 +1,16 @@
-# Nginx H2 Hardening & Fail2Ban
+### Nginx H2 Hardening & Security
 
-### Hardened Proxy Headers
 ```nginx
-ssl_protocols TLSv1.2 TLSv1.3;
-ssl_prefer_server_ciphers off;
-add_header Strict-Transport-Security "max-age=63072000" always;
-add_header X-Frame-Options DENY;
-http2_max_concurrent_streams 64;
-keepalive_requests 1000;
-```
+# Hardened Proxy Headers & H2 Settings
+http2_max_concurrent_streams 128;
+http2_recv_timeout 30s;
+add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+add_header X-Frame-Options "SAMEORIGIN" always;
+add_header X-Content-Type-Options "nosniff" always;
 
-### Fail2Ban Filter: `nginx-h2-proxy.conf`
-```ini
+# Fail2Ban Filter: /etc/fail2ban/filter.d/nginx-h2-proxy.conf
 [Definition]
-failregex = ^<HOST> -.*"(GET|POST) .* HTTP/2\.0" 444
-            ^<HOST> -.*"\x00\x00\x00\x00\x00\x00\x00\x00"
-ignoreregex = 
+failregex = ^<HOST> -.*"POST .*HTTP/2\.0" 401
+            ^<HOST> -.*"GET .*HTTP/2\.0" 444
+ignoreregex =
 ```
