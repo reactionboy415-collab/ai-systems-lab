@@ -1,17 +1,21 @@
+# Resilient Worker Patterns
+
+```python
 import time, random
 
-def safe_worker_execute(job_fn, job_id, idempotency_key):
-    # Prevent duplicate execution via atomic lock
-    if not cache.set(f"idempotency:{idempotency_key}", "locked", nx=True, ex=300):
-        return "Job already in progress or completed"
-    
-    for attempt in range(MAX_RETRIES):
+def safe_process(task, max_retries=5):
+    # 1. Idempotency Check
+    if storage.has_processed(task.idempotency_key):
+        return
+
+    for i in range(max_retries):
         try:
-            return job_fn(job_id)
-        except TransientFailure:
-            # Exponential backoff with decorrelated jitter
-            backoff = min(MAX_WAIT, (BASE_DELAY * 2 ** attempt))
+            return perform_work(task)
+        except TransientError:
+            # 2. Exponential Backoff + 3. Jitter
+            backoff = min(30, (2 ** i))
             sleep_time = random.uniform(0, backoff)
             time.sleep(sleep_time)
-    
-    raise MaxRetriesExceeded(f"Job {job_id} failed after {MAX_RETRIES} attempts")
+
+    raise MaxRetriesExceeded()
+```
