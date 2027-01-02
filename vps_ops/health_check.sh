@@ -1,21 +1,20 @@
 #!/bin/bash
-# VPS Maintenance: Log cleanup and service port watchdog
-set -euo pipefail
+# VPS Health Script: Port Monitoring & Log Cleanup
+TARGET_PORT=8080
+TARGET_SERVICE="app-service"
 
-LOG_RETAIN_DAYS="2d"
-MONITOR_PORT=443
-
-echo "[$(date)] Starting maintenance..."
-
-echo "Cleaning journald logs older than $LOG_RETAIN_DAYS..."
-journalctl --vacuum-time="$LOG_RETAIN_DAYS"
-
-echo "Checking status of port $MONITOR_PORT..."
-if ! ss -tulpn | grep -q ":$MONITOR_PORT "; then
-  echo "CRITICAL: Port $MONITOR_PORT is down!"
-  # systemctl restart nginx
-else
-  echo "OK: Port $MONITOR_PORT is reachable."
+# 1. Port Monitoring: Restart service if port is inactive
+if ! ss -tuln | grep -q ":$TARGET_PORT "; then
+    echo "[$(date)] Port $TARGET_PORT down. Restarting $TARGET_SERVICE..."
+    systemctl restart "$TARGET_SERVICE"
 fi
 
-free -h | awk '/^Mem:/ {print "RAM Usage: " $3 "/" $2}'
+# 2. Storage Maintenance: Clear journald logs older than 2 days
+journalctl --vacuum-time=2d
+
+# 3. Notify systemd watchdog if running as a service
+if [ "$NOTIFY_SOCKET" ]; then
+    systemd-notify WATCHDOG=1
+fi
+
+logger "VPS health check: Port $TARGET_PORT verified, logs vacuumed."
